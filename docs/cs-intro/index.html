@@ -4165,32 +4165,65 @@ function memoUp(m, e) {
   memoSave(m.id);
   if (memo === m) { memoTools(); memoLabel(); }
 }
-// 지우개: 문지른 자리에 닿은 획을 통째로 지운다. 한 번 문지르는 동안 지운 것은 되돌리기 한 번으로 돌아온다
+// 지우개: 지우개 원이 지나간 자리의 잉크만 지운다. 닿은 획은 점을 촘촘히 채운 뒤 원 안의 점을 빼고 남은 조각들로 나눈다.
+// 한 번 문지르는 동안 지운 것은 되돌리기 한 번으로 돌아온다
+const ERASE_STEP = 1.5;            // 지울 때 획 위 점 간격(px). 촘촘할수록 경계가 매끄럽다
 function memoRingAt(m, e) {
   const r = m.canvas.getBoundingClientRect();
   memoRing(m, e.clientX - r.left, e.clientY - r.top);
 }
+function segDist(px, py, ax, ay, bx, by) {        // 점에서 선분까지 거리
+  const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+  const t = L ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L)) : 0;
+  return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+}
 function memoErase(m, e) {
-  const r = m.canvas.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
-  const keep = m.st.strokes.filter(s => !strokeHit(s, px, py));
-  if (keep.length === m.st.strokes.length) return;
-  if (!m.active.snapped) { memoSnap(m.st); m.active.snapped = true; }
-  m.st.strokes = keep;
+  const r = m.canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  const a = m.active, ax = a.ex === undefined ? x : a.ex, ay = a.ey === undefined ? y : a.ey;
+  a.ex = x; a.ey = y;
+  let changed = false;
+  const next = [];
+  m.st.strokes.forEach(s => {
+    const parts = eraseStroke(s, ax, ay, x, y);
+    if (!parts) { next.push(s); return; }
+    changed = true;
+    parts.forEach(p => next.push(p));
+  });
+  if (!changed) return;
+  if (!a.snapped) { memoSnap(m.st); a.snapped = true; }
+  m.st.strokes = next;
   memoRedraw();
 }
-function strokeHit(s, px, py) {
+// 지우개가 (ax,ay)→(bx,by)로 지나갈 때 획 s에서 남는 조각들. 닿지 않았으면 null
+function eraseStroke(s, ax, ay, bx, by) {
+  const pad = eraseR + inkWidth(1) / 2;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (let k = 0; k < s.length; k += 3) {
-    const lim = eraseR + inkWidth(s[k + 2]) / 2;
-    let d;
-    if (k === 0) d = Math.hypot(px - s[0], py - s[1]);
-    else {                         // 점에서 선분까지 거리
-      const ax = s[k - 3], ay = s[k - 2], dx = s[k] - ax, dy = s[k + 1] - ay, L = dx * dx + dy * dy;
-      const t = L ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L)) : 0;
-      d = Math.hypot(px - ax - t * dx, py - ay - t * dy);
-    }
-    if (d <= lim) return true;
+    if (s[k] < x0) x0 = s[k]; if (s[k] > x1) x1 = s[k];
+    if (s[k + 1] < y0) y0 = s[k + 1]; if (s[k + 1] > y1) y1 = s[k + 1];
   }
-  return false;
+  if (Math.max(ax, bx) < x0 - pad || Math.min(ax, bx) > x1 + pad || Math.max(ay, by) < y0 - pad || Math.min(ay, by) > y1 + pad) return null;
+  const pts = [];                  // 점 사이를 ERASE_STEP 간격으로 채운 [x, y, p] 목록
+  for (let k = 0; k < s.length; k += 3) {
+    if (k > 0) {
+      const px = s[k - 3], py = s[k - 2], pp = s[k - 1];
+      const n = Math.ceil(Math.hypot(s[k] - px, s[k + 1] - py) / ERASE_STEP);
+      for (let j = 1; j < n; j++) {
+        const t = j / n;
+        pts.push([px + (s[k] - px) * t, py + (s[k + 1] - py) * t, pp + (s[k + 2] - pp) * t]);
+      }
+    }
+    pts.push([s[k], s[k + 1], s[k + 2]]);
+  }
+  const out = pts.map(p => segDist(p[0], p[1], ax, ay, bx, by) > eraseR + inkWidth(p[2]) / 2);
+  if (out.every(Boolean)) return null;
+  const parts = [];
+  let cur = [];
+  pts.forEach((p, i) => {
+    if (out[i]) cur.push(Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10, Math.round(p[2] * 100) / 100);
+    if (!out[i] || i === pts.length - 1) { if (cur.length >= 6) parts.push(cur); cur = []; }
+  });
+  return parts;
 }
 function memoAction(act, t) {
   const id = list[pos];
