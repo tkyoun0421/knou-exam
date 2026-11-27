@@ -8,8 +8,8 @@
   explanations.md   해설지. "# 2015학년도" 아래 "## 16. 문제 요약 — 정답 ① 답"과
                     **문제 풀이** / **보기 해설** / **개념 정리** 세 부분, 개념 정리 뒤에 선택인
                     **ELI5** / **ASD-STE**, 끝에 "# 자주 반복된 주제" 표.
-                    문항 어디에든 ```viz 블록(키: 값 줄)을 두면 개념 정리 아래 "직접 해 보기"
-                    단계별 시각화가 붙는다(tools/viz.js, type: sort·search·tree·graph·disk·frac·twos·rr·stack·ll)
+                    문항 어디에든 ```viz 블록(키: 값 줄)을 두면 개념 정리 아래 "움직임으로 보기"
+                    애니메이션이 붙는다(tools/viz.js, type: list·sort·search·tree·graph·disk·frac·twos·rr·stack·ll)
   questions.py      시험지 원문 Q = {"2015-16": (문제, 지문|None, 그림키|None, [보기 4개])}
 """
 import html
@@ -41,7 +41,7 @@ def md_to_html(parts: list[str]) -> list[str]:
 
 
 VIZ_BLOCK = re.compile(r"^```viz\n(.*?)^```[ \t]*$\n?", re.M | re.S)
-VIZ_TYPES = {"sort", "search", "tree", "graph", "disk", "frac", "twos", "rr", "stack", "ll"}
+VIZ_TYPES = {"list", "sort", "search", "tree", "graph", "disk", "frac", "twos", "rr", "stack", "ll"}
 
 
 def viz_spec(src: str, qid: str) -> dict:
