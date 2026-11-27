@@ -132,7 +132,12 @@ svg .arrow { fill: var(--muted); }
   background: var(--surface-2) repeating-linear-gradient(to bottom, transparent 0 39px, var(--line) 39px 40px);
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
-.memo.erasing canvas { cursor: cell; }
+.memo.erasing canvas { cursor: none; }
+.memo-pad { position: relative; }
+.memo-ring { position: absolute; left: 0; top: 0; border: 1.5px solid var(--accent); background: var(--accent-soft); background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 50%; pointer-events: none; display: none; }
+.memo-size { display: none; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.memo.erasing .memo-size { display: inline-flex; }
+.memo-size input { width: 110px; accent-color: var(--accent); }
 .memo-hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
 .nojs .js-only, .js .nojs-only { display: none !important; }
 .nojs header.top { position: static; }
@@ -277,6 +282,7 @@ function choose(k) {
       <details open><summary>정답 해설</summary><div class="body">${q.answer}</div></details>
       ${q.options ? `<details ${ok ? "" : "open"}><summary>보기 해설</summary><div class="body">${q.options}</div></details>` : ""}
       <details open><summary>개념 정리${q.ctitle ? ": " + q.ctitle : ""}</summary><div class="body">${q.concept}</div></details>
+      ${q.big ? `<details><summary>큰 그림${q.btitle ? ": " + q.btitle : ""}</summary><div class="body">${q.big}</div></details>` : ""}
     </div>`;
   document.getElementById("nextBtn").textContent = pos === list.length - 1 ? "결과 보기" : "다음 문제 →";
   renderScore(); renderDots();
@@ -305,14 +311,20 @@ function renderSummary() {
    획 하나 = [x, y, 압력, x, y, 압력, ...] (캔버스 CSS 픽셀 기준). 문제별로 localStorage에 저장한다.
    render()가 main을 통째로 다시 그리므로, 메모장 DOM은 render 때마다 떼었다가(memoUnmount) 다시 붙인다(memoMount).
    획·되돌리기 기록은 memoCache에 남아 있어 문제를 오가도 그대로다. */
-const MEMO_H = 400, MEMO_GROW = 300, MEMO_MAX_H = 2400, MEMO_UNDO = 100, ERASE_R = 10;
+const MEMO_H = 400, MEMO_GROW = 300, MEMO_MAX_H = 2400, MEMO_UNDO = 100;
+const ERASE_MIN = 4, ERASE_MAX = 40;
 const MAX_CANVAS_PX = 16e6;        // iOS Safari 캔버스 면적 한도(약 16.7M px) 아래로 맞춘다
 const memoCache = {};              // id -> { h, strokes, undo }
 const memoOpen = {};               // id -> true: 이번 방문 동안 펼쳐 둔 문제
 let memoTool = "pen";              // "pen" | "eraser"
 let memo = null;                   // 지금 화면에 붙은 메모장
 let penSeen = false;               // 펜 입력을 한 번이라도 받았으면 손가락은 스크롤만 한다
-try { penSeen = localStorage.getItem(KEY + "-pen") === "1"; } catch (e) {}
+let eraseR = 12;                   // 지우개 반지름(CSS px)
+try {
+  penSeen = localStorage.getItem(KEY + "-pen") === "1";
+  const r = +localStorage.getItem(KEY + "-eraser");
+  if (r >= ERASE_MIN && r <= ERASE_MAX) eraseR = r;
+} catch (e) {}
 
 function memoKey(id) { return KEY + "-memo-" + id; }
 function memoState(id) {
@@ -350,16 +362,25 @@ function memoMount(id) {
     <div class="memo-tools">
       <button data-memo="pen">펜</button>
       <button data-memo="eraser">지우개</button>
+      <label class="memo-size">크기 <input type="range" min="${ERASE_MIN}" max="${ERASE_MAX}" step="2" value="${eraseR}" aria-label="지우개 크기"></label>
       <button data-memo="undo">되돌리기</button>
       <button data-memo="clear">전체 지우기</button>
       <button class="grow" data-memo="grow">칸 늘리기</button>
     </div>
-    <canvas aria-label="손글씨 메모"></canvas>
+    <div class="memo-pad"><canvas aria-label="손글씨 메모"></canvas><div class="memo-ring"></div></div>
     <div class="memo-hint">${penSeen ? "펜으로 쓰고, 손가락으로는 스크롤합니다." : "펜을 한 번 쓰면 그 뒤로는 손가락으로 스크롤합니다."}</div>`;
   card.insertAdjacentElement("afterend", el);
   const canvas = el.querySelector("canvas");
-  const m = { id, st: memoState(id), el, canvas, ctx: canvas.getContext("2d"), w: 0, active: null, scroll: null, clearTimer: 0 };
+  const m = { id, st: memoState(id), el, canvas, ring: el.querySelector(".memo-ring"), ctx: canvas.getContext("2d"), w: 0, active: null, scroll: null, clearTimer: 0 };
   memo = m;
+  const size = el.querySelector(".memo-size input");
+  size.addEventListener("input", () => {      // 크기를 바꾸는 동안 캔버스 가운데에 범위를 보여 준다
+    eraseR = +size.value;
+    try { localStorage.setItem(KEY + "-eraser", eraseR); } catch (e) {}
+    memoRing(m, m.w / 2, Math.min(m.st.h, 200) / 2 + 20);
+  });
+  size.addEventListener("change", () => memoRing(m, null));
+  canvas.addEventListener("pointerleave", e => { if (!m.active) memoRing(m, null); });
   canvas.addEventListener("pointerdown", e => memoDown(m, e));
   canvas.addEventListener("pointermove", e => memoMove(m, e));
   canvas.addEventListener("pointerup", e => memoUp(m, e));
@@ -434,6 +455,14 @@ function memoPoint(m, e, prev) {
   }
   return [Math.round((e.clientX - r.left) * 10) / 10, Math.round((e.clientY - r.top) * 10) / 10, Math.round(p * 100) / 100];
 }
+// 지우개 범위 원: x가 null이면 숨긴다
+function memoRing(m, x, y) {
+  const r = m.ring;
+  if (x === null || memoTool !== "eraser") { r.style.display = "none"; return; }
+  r.style.display = "block";
+  r.style.width = r.style.height = eraseR * 2 + "px";
+  r.style.transform = `translate(${x - eraseR}px, ${y - eraseR}px)`;
+}
 function memoSnap(st) { st.undo.push(st.strokes.slice()); if (st.undo.length > MEMO_UNDO) st.undo.shift(); }
 function memoDown(m, e) {
   if (memo !== m) return;
@@ -453,7 +482,7 @@ function memoDown(m, e) {
   try { m.canvas.setPointerCapture(e.pointerId); } catch (e2) {}
   const erase = memoTool === "eraser" || (e.buttons & 32) > 0;   // S펜 지우개 버튼
   m.active = { id: e.pointerId, erase, stroke: null, snapped: false };
-  if (erase) return memoErase(m, e);
+  if (erase) { memoRingAt(m, e); return memoErase(m, e); }
   memoSnap(m.st);
   m.active.stroke = memoPoint(m, e);
   m.st.strokes.push(m.active.stroke);
@@ -464,7 +493,11 @@ function memoMove(m, e) {
   if (m.scroll && m.scroll.id === e.pointerId) {
     window.scrollBy(0, m.scroll.y - e.clientY); m.scroll.y = e.clientY; return;
   }
-  const a = m.active; if (!a || a.id !== e.pointerId) return;
+  const a = m.active;
+  if (e.pointerType !== "touch" || !penSeen) {   // 펜 호버·마우스 이동 때도 범위를 보여 준다
+    if (a ? a.erase : memoTool === "eraser") memoRingAt(m, e);
+  }
+  if (!a || a.id !== e.pointerId) return;
   e.preventDefault();
   const evs = (e.getCoalescedEvents && e.getCoalescedEvents()) || [];
   (evs.length ? evs : [e]).forEach(ev => {
@@ -480,11 +513,16 @@ function memoUp(m, e) {
   if (m.scroll && m.scroll.id === e.pointerId) m.scroll = null;
   const a = m.active; if (!a || a.id !== e.pointerId) return;
   m.active = null;
+  if (e.pointerType !== "mouse") memoRing(m, null);   // 손가락·펜을 떼면 원을 숨긴다(마우스는 계속 따라다님)
   if (a.stroke && memo === m) drawTail(m.ctx, a.stroke);
   memoSave(m.id);
   if (memo === m) { memoTools(); memoLabel(); }
 }
 // 지우개: 문지른 자리에 닿은 획을 통째로 지운다. 한 번 문지르는 동안 지운 것은 되돌리기 한 번으로 돌아온다
+function memoRingAt(m, e) {
+  const r = m.canvas.getBoundingClientRect();
+  memoRing(m, e.clientX - r.left, e.clientY - r.top);
+}
 function memoErase(m, e) {
   const r = m.canvas.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
   const keep = m.st.strokes.filter(s => !strokeHit(s, px, py));
@@ -495,7 +533,7 @@ function memoErase(m, e) {
 }
 function strokeHit(s, px, py) {
   for (let k = 0; k < s.length; k += 3) {
-    const lim = ERASE_R + inkWidth(s[k + 2]) / 2;
+    const lim = eraseR + inkWidth(s[k + 2]) / 2;
     let d;
     if (k === 0) d = Math.hypot(px - s[0], py - s[1]);
     else {                         // 점에서 선분까지 거리
@@ -516,7 +554,7 @@ function memoAction(act, t) {
   }
   if (!memo || memo.active) return;
   const st = memo.st;
-  if (act === "pen" || act === "eraser") memoTool = act;
+  if (act === "pen" || act === "eraser") { memoTool = act; memoRing(memo, null); }
   else if (act === "undo") { if (st.undo.length) { st.strokes = st.undo.pop(); memoRedraw(); memoSave(id); } }
   else if (act === "grow") { st.h = Math.min(MEMO_MAX_H, st.h + MEMO_GROW); memoResize(true); memoSave(id); }
   else if (act === "clear") {
@@ -570,6 +608,7 @@ document.addEventListener("keydown", e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (memo && memo.active) return;                     // 필기 중에는 단축키를 받지 않는다
   if (e.key === "Enter" && e.target.closest && e.target.closest(".memo, #memoBtn")) return;  // 메모 버튼의 Enter는 그 버튼만 누른다
+  if (e.target.closest && e.target.closest(".memo input")) return;   // 지우개 크기 슬라이더의 화살표 키는 슬라이더만 움직인다
   if (["1","2","3","4"].includes(e.key) && document.querySelector(".opt")) return choose(+e.key - 1);
   if (e.key === "Enter" || e.key === "ArrowRight") { if (document.getElementById("nextBtn")) go(pos + 1); }
   if (e.key === "ArrowLeft" && pos > 0) go(pos - 1);
