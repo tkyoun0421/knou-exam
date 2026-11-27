@@ -6,8 +6,7 @@
 과목 폴더 subjects/<slug>/ 에는 세 파일을 둔다.
   subject.json      제목·시험 이름·학년·연도 범위
   explanations.md   해설지. "# 2015학년도" 아래 "## 16. 문제 요약 — 정답 ① 답"과
-                    **정답** / **보기 해설** / **개념 정리** 세 부분과 선택인 **큰 그림**,
-                    끝에 "# 자주 반복된 주제" 표
+                    **정답** / **보기 해설** / **개념 정리** 세 부분, 끝에 "# 자주 반복된 주제" 표
   questions.py      시험지 원문 Q = {"2015-16": (문제, 지문|None, 그림키|None, [보기 4개])}
 """
 import html
@@ -67,20 +66,16 @@ def parse(text: str) -> tuple[list[dict], list[str]]:
             else:
                 options = rest[i_opt + len("**보기 해설**"):i_con].strip()
             answer = re.sub(r"^\*\*정답\*\*:?\s*", "", rest[:i_opt].strip())
-            concept, _, big = rest[i_con:].partition("**큰 그림")
-            concept, big = concept.strip(), big.strip()
+            concept = rest[i_con:].strip()
             cm = re.match(r"\*\*개념 정리(?::\s*(.+?))?\*\*:?\s*", concept)
-            bm = re.match(r"(?::\s*(.+?))?\*\*:?\s*", big)
-            btitle, big = (bm.group(1) or "", big[bm.end():]) if big else ("", "")
             questions.append({
                 "id": f"{year}-{num}", "year": year, "num": int(num), "stem": html.escape(stem),
-                "ans": html.escape(ans), "ctitle": cm.group(1) or "", "btitle": btitle,
-                "topics": topics.get(f"{year}-{num}", []),
-                "md": [answer, options, concept[cm.end():], big],
+                "ans": html.escape(ans), "ctitle": cm.group(1) or "", "topics": topics.get(f"{year}-{num}", []),
+                "md": [answer, options, concept[cm.end():]],
             })
     rendered = md_to_html([p for q in questions for p in q["md"]])
     for k, q in enumerate(questions):
-        q["answer"], q["options"], q["concept"], q["big"] = rendered[4 * k:4 * k + 4]
+        q["answer"], q["options"], q["concept"] = rendered[3 * k:3 * k + 3]
         del q["md"]
     return questions, topic_names
 
@@ -112,8 +107,6 @@ def static_card(q: dict) -> str:
     if q["options"]:
         expl += f'<h4>보기 해설</h4><div class="body">{q["options"]}</div>'
     expl += f'<h4>개념 정리{": " + q["ctitle"] if q["ctitle"] else ""}</h4><div class="body">{q["concept"]}</div>'
-    if q["big"]:
-        expl += f'<h4>큰 그림{": " + q["btitle"] if q["btitle"] else ""}</h4><div class="body">{q["big"]}</div>'
     return (f'<article class="card" id="q{q["id"]}"><div class="meta"><span class="yr">{q["year"]}학년도 {q["num"]}번</span>'
             + "".join(f'<span class="tag">{t}</span>' for t in q["topics"]) + "</div>"
             + f'<div class="qtext">{q["num"]}. {q["text"]}</div>'

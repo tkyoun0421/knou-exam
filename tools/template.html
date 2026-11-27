@@ -282,7 +282,6 @@ function choose(k) {
       <details open><summary>정답 해설</summary><div class="body">${q.answer}</div></details>
       ${q.options ? `<details ${ok ? "" : "open"}><summary>보기 해설</summary><div class="body">${q.options}</div></details>` : ""}
       <details open><summary>개념 정리${q.ctitle ? ": " + q.ctitle : ""}</summary><div class="body">${q.concept}</div></details>
-      ${q.big ? `<details><summary>큰 그림${q.btitle ? ": " + q.btitle : ""}</summary><div class="body">${q.big}</div></details>` : ""}
     </div>`;
   document.getElementById("nextBtn").textContent = pos === list.length - 1 ? "결과 보기" : "다음 문제 →";
   renderScore(); renderDots();
