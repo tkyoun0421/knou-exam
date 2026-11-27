@@ -37,7 +37,25 @@ def norm(s: str) -> str:
 def md_to_html(parts: list[str]) -> list[str]:
     out = subprocess.run(["node", str(TOOLS / "md-html.mjs")], input=json.dumps(parts),
                          text=True, capture_output=True, check=True, cwd=ROOT)
-    return json.loads(out.stdout)
+    return [re.sub(r"<tbody>.*?</tbody>", merge_first_column, h, flags=re.S) for h in json.loads(out.stdout)]
+
+
+def merge_first_column(m: re.Match) -> str:
+    """표 첫 열에서 위아래로 같은 칸이 이어지면 rowspan으로 합친다(Markdown 표는 칸 합치기를 못 하므로)."""
+    rows = re.findall(r"<tr>\n?(.*?)</tr>", m.group(0), flags=re.S)
+    cells = [re.findall(r"<td[^>]*>.*?</td>", r, flags=re.S) for r in rows]
+    first = [c[0] if c else "" for c in cells]
+    out, i = [], 0
+    while i < len(rows):
+        j = i + 1
+        while j < len(rows) and first[j] == first[i] and first[i] not in ("", "<td></td>"):
+            j += 1
+        if j - i > 1:
+            cells[i][0] = cells[i][0].replace("<td", f'<td rowspan="{j - i}"', 1)
+            for k in range(i + 1, j):
+                cells[k] = cells[k][1:]
+        i = j
+    return "<tbody>" + "".join("<tr>\n" + "\n".join(c) + "\n</tr>\n" for c in cells) + "</tbody>"
 
 
 VIZ_BLOCK = re.compile(r"^```viz\n(.*?)^```[ \t]*$\n?", re.M | re.S)
