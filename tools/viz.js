@@ -5,6 +5,18 @@
    배경 SVG로 이루어진다. 같은 id의 아이템은 같은 DOM 요소를 다시 쓰고 좌표만 바꾸므로
    CSS transition으로 미끄러지듯 움직인다. from이 있는 새 아이템은 그 자리에서 날아온다.
    build.py가 이 파일을 template.html 안에 끼워 넣는다. */
+// 같은 데이터로 바꿔 볼 수 있는 방식. [바꿀 키, [[값, 버튼 글자], ...]]. 기본 선택은 해설지 viz 블록의 값(정답 쪽)
+const VIZ_CHOICES = {
+  sort: ["algo", [["bubble", "버블"], ["selection", "선택"], ["insertion", "삽입"], ["quick", "퀵"], ["merge", "합병"]]],
+  search: ["algo", [["sequential", "순차 탐색"], ["binary", "이진 탐색"]]],
+  tree: ["order", [["pre", "전위"], ["in", "중위"], ["post", "후위"]]],
+  graph: ["algo", [["dfs", "깊이 우선(DFS)"], ["bfs", "너비 우선(BFS)"]]],
+  disk: ["algo", [["fcfs", "FCFS"], ["sstf", "SSTF"], ["scan", "SCAN"]]],
+  stack: ["kind", [["stack", "스택"], ["queue", "큐"]]],
+  rr: ["algo", [["fcfs", "FCFS"], ["sjf", "SJF"], ["rr", "라운드 로빈"]]],
+  twos: ["rep", [["sm", "부호화-크기"], ["ones", "1의 보수"], ["twos", "2의 보수"]]],
+  ll: ["order", [["right", "다 → 나 → 가"], ["wrong", "가를 먼저 하면"]]],
+};
 const VIZ = {};
 let vizTimer = null, vizSeq = 0, vizSpeed = 1, vizSeen = null;
 try { vizSpeed = +localStorage.getItem(KEY + "-vspeed") || 1; } catch (e) {}
@@ -379,7 +391,20 @@ const VGEN = {
       sc: { w: W, h: H, items: bits.map((b, i) => ({ id: "b" + i, text: b, x: X(i), y: 70, cls: "box flip " + (cls(i) || "") })).concat(extra || []) }, msg, t,
     });
     const bin = x => x.toString(2).padStart(n, "0").split("");
-    const abs = bin(Math.abs(v)), inv = abs.map(b => b === "0" ? "1" : "0"), res = bin(256 + v);
+    const abs = bin(Math.abs(v)), inv = abs.map(b => b === "0" ? "1" : "0"), res = bin(256 + v), rep = s.rep || "twos";
+    if (rep === "sm") {
+      const sm = ["1"].concat(abs.slice(1));
+      snap(abs, `1단계: 부호를 뗀 ${J(-v, "를")} 8비트 2진수로 쓴다: ${abs.join("")}`, () => "", [{ id: "lab", text: String(-v), x: 190, y: 22, cls: "calc" }], 2000);
+      snap(sm, `2단계: 맨 왼쪽 비트만 부호 1(음수)로 바꾼다. 나머지 7비트는 절댓값 그대로다: ${sm.join("")}`, i => i === 0 ? "key" : "", [{ id: "lab", text: "부호화-크기", x: 190, y: 22, cls: "calc" }, { id: "sign", text: "부호", x: X(0), y: 112, cls: "ptr hot" }], 2400);
+      snap(sm, `${v}의 부호화-크기 표현은 ${sm.join("")}이다. 이 방식은 +0과 -0이 둘 다 생긴다.`, i => i === 0 ? "cmp" : "done", [{ id: "lab", text: String(v), x: 190, y: 22, cls: "calc" }, { id: "sign", text: "부호", x: X(0), y: 112, cls: "ptr hot" }], 2400);
+      return F;
+    }
+    if (rep === "ones") {
+      snap(abs, `1단계: 부호를 뗀 ${J(-v, "를")} 8비트 2진수로 쓴다: ${abs.join("")}`, () => "", [{ id: "lab", text: String(-v), x: 190, y: 22, cls: "calc" }], 2000);
+      snap(inv, `2단계: 0과 1을 모두 뒤집으면 1의 보수다: ${inv.join("")}`, () => "swap", [{ id: "lab", text: "뒤집기", x: 190, y: 22, cls: "calc" }], 2000);
+      snap(inv, `${v}의 1의 보수 표현은 ${inv.join("")}이다. 2의 보수보다 1이 작고, +0과 -0이 둘 다 생긴다.`, i => i === 0 ? "cmp" : "done", [{ id: "lab", text: String(v), x: 190, y: 22, cls: "calc" }, { id: "sign", text: "부호", x: X(0), y: 112, cls: "ptr hot" }], 2400);
+      return F;
+    }
     snap(abs, `1단계: 부호를 뗀 ${J(-v, "를")} 8비트 2진수로 쓴다: ${abs.join("")}`, () => "", [{ id: "lab", text: String(-v), x: 190, y: 22, cls: "calc" }], 2000);
     snap(inv, `2단계: 0과 1을 모두 뒤집는다(1의 보수): ${inv.join("")}`, () => "swap", [{ id: "lab", text: "뒤집기", x: 190, y: 22, cls: "calc" }], 2000);
     snap(inv, "3단계: 맨 오른쪽 비트에 1을 더한다.", () => "swap", [{ id: "lab", text: "+1", x: 190, y: 22, cls: "calc" }, { id: "one", text: "+1", x: X(7), y: 112, cls: "ptr hot", from: [190, 22] }], 1400);
@@ -392,7 +417,7 @@ const VGEN = {
   rr(s) {
     const qn = Number(s.quantum), ps = String(s.procs).split(/[\s,]+/).filter(Boolean).map(t => { const [name, b] = t.split(":"); return { name, rem: Number(b) }; });
     const total = ps.reduce((a, p) => a + p.rem, 0), W = 340, H = 210, unit = Math.min(36, (W - 40) / total), F = [];
-    const q = ps.slice(), bars = [];
+    const algo = s.algo || "rr", q = algo === "sjf" ? ps.slice().sort((a, b) => a.rem - b.rem) : ps.slice(), bars = [];
     let cpu = null, time = 0;
     const bg = `<rect class="slot" x="125" y="12" width="90" height="46" rx="8"/>` + vText(170, 72, "CPU", "cap") + vText(36, 96, "준비 큐", "cap") + vText(36, 150, "실행 기록", "cap");
     const snap = (msg, t) => {
@@ -401,18 +426,23 @@ const VGEN = {
       bars.forEach((b, k) => items.push({ id: "g" + k, text: b.name, sub: `${b.t0}~${b.t0 + b.d}`, x: 20 + (b.t0 + b.d / 2) * unit, y: 182, cls: "bar", w: b.d * unit }));
       F.push({ sc: { w: W, h: H, bg, items }, msg, t });
     };
-    snap(`시간 할당량 ${qn}. 큐 앞 프로세스부터 CPU에서 최대 ${qn}만큼 실행한다.`, 1800);
+    snap(algo === "rr" ? `시간 할당량 ${qn}. 큐 앞 프로세스부터 CPU에서 최대 ${qn}만큼 실행한다.`
+      : algo === "sjf" ? "실행 시간이 짧은 순서로 줄을 세운다. 한 번 CPU를 받으면 끝날 때까지 쓴다(비선점)."
+      : "도착한 순서대로 CPU를 준다. 한 번 받으면 끝날 때까지 쓴다(비선점).", 1800);
     while (q.length && bars.length < 30) {
       cpu = q.shift();
       snap(`${J(cpu.name, "가")} 큐에서 나와 CPU를 받는다.`, 1100);
-      const d = Math.min(qn, cpu.rem);
+      const d = algo === "rr" ? Math.min(qn, cpu.rem) : cpu.rem;
       bars.push({ name: cpu.name, t0: time, d }); time += d; cpu.rem -= d;
       snap(`${time - d}~${time} 동안 ${d}만큼 실행한다. 남은 시간 ${cpu.rem}.`, 1400);
       const p = cpu; cpu = null;
-      if (p.rem) { q.push(p); snap("할당량을 다 써서 CPU를 내놓고 큐 맨 뒤로 간다.", 1100); }
+      if (p.rem) { q.push(p); snap("할당량을 다 써서 CPU를 내놓고 큐 맨 뒤로 간다(선점).", 1100); }
       else snap(`${J(p.name, "는")} 다 끝나서 빠진다.`, 1000);
     }
-    snap(`모두 끝. 실행 순서: ${bars.map(b => `${b.name}(${b.d})`).join(" → ")}`, 2000);
+    const fin = {}; bars.forEach(b => { fin[b.name] = b.t0 + b.d; });
+    const burst = {}; s.procs.split(/[\s,]+/).filter(Boolean).forEach(x => { const [nm, b] = x.split(":"); burst[nm] = +b; });
+    const wait = Object.keys(fin).map(nm => fin[nm] - burst[nm]), avg = Math.round(wait.reduce((a, b) => a + b, 0) / wait.length * 100) / 100;
+    snap(`모두 끝. 실행 순서: ${bars.map(b => `${b.name}(${b.d})`).join(" → ")}. 평균 대기 시간 ${avg}.`, 2400);
     return F;
   },
 
@@ -536,10 +566,12 @@ function vizHtml(q) {
   vizStop();
   Object.keys(VIZ).forEach(k => { if (!document.getElementById(k)) delete VIZ[k]; });
   return `<div class="viz-wrap js-only"><div class="viz-h">움직임으로 보기</div>${q.viz.map(spec => {
-    const id = "viz" + (++vizSeq), st = VIZ[id] = { spec };
+    const id = "viz" + (++vizSeq), st = VIZ[id] = { spec: Object.assign({}, spec) };
     vizBuild(st);
     return `<div class="viz" id="${id}">
       ${spec.title ? `<div class="viz-t">${vEsc(spec.title)}</div>` : ""}
+      ${VIZ_CHOICES[spec.type] ? `<div class="modes vchoice" role="group" aria-label="비교해 볼 방식">${VIZ_CHOICES[spec.type][1].map(c =>
+        `<button class="mode" data-viz="${id}" data-vset="${c[0]}" aria-pressed="${(spec[VIZ_CHOICES[spec.type][0]] || "") === c[0]}">${c[1]}</button>`).join("")}</div>` : ""}
       <div class="vfit"><div class="vstage"><svg class="vbg"></svg></div></div>
       <div class="vmsg" aria-live="polite"></div>
       <div class="vctl">
@@ -590,6 +622,12 @@ function vizAct(t) {
     try { localStorage.setItem(KEY + "-vspeed", vizSpeed); } catch (e) {}
     document.querySelectorAll(".vspeed").forEach(b => { b.textContent = vizSpeed + "×"; });
     return;
+  }
+  if (t.dataset.vset) {
+    st.spec[VIZ_CHOICES[st.spec.type][0]] = t.dataset.vset;
+    t.parentNode.querySelectorAll(".mode").forEach(b => b.setAttribute("aria-pressed", b === t));
+    vizStop(); vizBuild(st); vizPaint(id, true);
+    return vizPlay(id);
   }
   if (go === "play") return vizTimer && vizTimer.id === id ? vizStop() : vizPlay(id);
   vizStop();

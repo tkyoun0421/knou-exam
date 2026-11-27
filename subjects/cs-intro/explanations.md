@@ -1162,6 +1162,7 @@ value: 0.6875
 
 ```viz
 type: twos
+rep: twos
 value: -115
 ```
 
@@ -1728,6 +1729,7 @@ nodes: H(E(B,G),N(K(J,M),P))
 
 ```viz
 type: rr
+algo: rr
 procs: P1:5 P2:3
 quantum: 2
 ```

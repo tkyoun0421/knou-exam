@@ -171,6 +171,9 @@ svg .arrow { fill: var(--muted); }
 @keyframes vpop { from { opacity: 0; transform: translate(-50%, -50%) scale(.5); } }
 @keyframes vgrow { from { width: 0; opacity: 0; } }
 @keyframes vflip { 50% { transform: translate(-50%, -50%) rotateX(90deg); } }
+.modes.vchoice { background: var(--surface); flex-wrap: wrap; margin: 0 0 8px; }
+.modes.vchoice .mode { min-height: 32px; font-size: 13px; padding: 4px 11px; }
+.modes.vchoice .mode[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); box-shadow: none; }
 .vmsg { font-size: 14.5px; line-height: 1.6; min-height: 3.2em; margin-top: 8px; }
 .vctl { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
 .vctl button { min-height: 34px; min-width: 38px; }
@@ -412,7 +415,7 @@ function conceptViews(q) {
 function setMode(m) {
   modes[list[pos]] = m;
   try { sessionStorage.setItem(MKEY, JSON.stringify(modes)); } catch (e) {}
-  document.querySelectorAll("#card .modes .mode").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === m));
+  document.querySelectorAll("#card [data-mode]").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === m));
   document.querySelectorAll("#card [data-view]").forEach(v => { v.hidden = v.dataset.view !== m; });
   tipHide();
 }
