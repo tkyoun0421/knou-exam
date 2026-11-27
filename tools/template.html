@@ -182,6 +182,12 @@ svg .arrow { fill: var(--muted); }
 .vbar { flex: 1; min-width: 80px; height: 8px; border-radius: 4px; background: var(--line); cursor: pointer; position: relative; }
 .vbar::before { content: ""; position: absolute; left: 0; right: 0; top: -10px; bottom: -10px; }
 .vbar i { display: block; height: 100%; border-radius: 4px; background: var(--accent); transition: width .3s; }
+.vsp { position: relative; display: inline-flex; }
+.vspmenu { position: absolute; bottom: calc(100% + 6px); right: 0; z-index: 10; display: flex; flex-direction: column; min-width: 72px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.18); }
+.vspmenu[hidden] { display: none; }
+.vspmenu button { border: none; background: none; border-radius: 7px; padding: 7px 12px; font-size: 14px; text-align: right; color: var(--text); min-height: 34px; }
+.vspmenu button:hover { background: var(--surface-2); }
+.vspmenu button[aria-checked="true"] { color: var(--accent); font-weight: 700; background: var(--accent-soft); }
 .vcount { font-size: 12px; color: var(--muted); min-width: 44px; text-align: center; }
 @media (prefers-reduced-motion: reduce) { .vit, .vit > span { transition: none; animation: none !important; } }
 .memo-toggle.has::after { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: 6px; vertical-align: middle; }
@@ -774,6 +780,7 @@ window.addEventListener("resize", () => memoResize(false));
 
 /* ---------- 이벤트 ---------- */
 document.addEventListener("click", e => {
+  if (!e.target.closest(".vsp")) vizMenusClose();                          // 속도 목록 밖을 누르면 접는다
   const term = e.target.closest(".term"); if (term) return tipShow(term);   // 터치: 누르면 말풍선, 다른 곳을 누르면 닫힘
   tipHide();
   const bar = e.target.closest(".vbar"); if (bar) return vizSeek(bar, e.clientX);
@@ -811,7 +818,7 @@ document.addEventListener("click", e => {
 });
 document.addEventListener("keydown", e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.key === "Escape") tipHide();
+  if (e.key === "Escape") { tipHide(); vizMenusClose(); }
   if (e.key === "Enter" && e.target.closest && e.target.closest(".term")) return;   // 용어에서 Enter는 말풍선만
   if (memo && memo.active) return;                     // 필기 중에는 단축키를 받지 않는다
   if (e.key === "Enter" && e.target.closest && e.target.closest(".memo, #memoBtn")) return;  // 메모 버튼의 Enter는 그 버튼만 누른다

@@ -19,7 +19,13 @@ const VIZ_CHOICES = {
 };
 const VIZ = {};
 let vizTimer = null, vizSeq = 0, vizSpeed = 1, vizSeen = null;
+const VIZ_SPEEDS = [2, 1.5, 1, 0.5];      // 속도 목록(위에서부터)
 try { vizSpeed = +localStorage.getItem(KEY + "-vspeed") || 1; } catch (e) {}
+if (!VIZ_SPEEDS.includes(vizSpeed)) vizSpeed = 1;
+function vizMenusClose() {
+  document.querySelectorAll(".vspmenu").forEach(m => { m.hidden = true; });
+  document.querySelectorAll(".vspeed").forEach(b => b.setAttribute("aria-expanded", "false"));
+}
 
 // 숫자·글자 뒤 조사: 받침이 있으면 과/을/이/은/으로. 숫자는 읽는 소리(일, 칠, 팔…), 영문은 엘·엠·엔·알만 받침
 function J(w, p) {
@@ -581,7 +587,8 @@ function vizHtml(q) {
         <button class="icon-btn" data-viz="${id}" data-vgo="next" title="다음 단계 (→)" aria-label="다음 단계">▶</button>
         <div class="vbar" data-viz="${id}" title="눌러서 원하는 단계로 이동"><i></i></div>
         <span class="vcount"></span>
-        <button class="icon-btn vspeed" data-viz="${id}" data-vgo="speed" title="재생 속도">${vizSpeed}×</button>
+        <span class="vsp"><button class="icon-btn vspeed" data-viz="${id}" data-vgo="speed" title="재생 속도" aria-haspopup="menu" aria-expanded="false">${vizSpeed}×</button>
+          <span class="vspmenu" role="menu" hidden>${VIZ_SPEEDS.map(sp => `<button role="menuitemradio" data-viz="${id}" data-vgo="setspeed" data-sp="${sp}" aria-checked="${sp === vizSpeed}">${sp}×</button>`).join("")}</span></span>
       </div>
     </div>`;
   }).join("")}</div>`;
@@ -617,10 +624,18 @@ function vizPlay(id) {
 function vizAct(t) {
   const id = t.dataset.viz, st = VIZ[id], go = t.dataset.vgo;
   if (!st) return;
-  if (go === "speed") {
-    vizSpeed = vizSpeed === 1 ? 2 : vizSpeed === 2 ? 0.5 : 1;
+  if (go === "speed") {                    // 속도 버튼: 위쪽으로 속도 목록을 펼치거나 접는다
+    const menu = t.parentNode.querySelector(".vspmenu"), open = menu.hidden;
+    vizMenusClose();
+    menu.hidden = !open; t.setAttribute("aria-expanded", open);
+    return;
+  }
+  if (go === "setspeed") {                 // 고른 속도는 모든 그림에 같이 쓰고 기억한다. 재생 중이면 다음 단계부터 바로 적용
+    vizSpeed = +t.dataset.sp;
     try { localStorage.setItem(KEY + "-vspeed", vizSpeed); } catch (e) {}
     document.querySelectorAll(".vspeed").forEach(b => { b.textContent = vizSpeed + "×"; });
+    document.querySelectorAll(".vspmenu button").forEach(b => b.setAttribute("aria-checked", +b.dataset.sp === vizSpeed));
+    vizMenusClose();
     return;
   }
   if (t.dataset.vset) {
