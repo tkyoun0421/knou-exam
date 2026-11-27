@@ -92,6 +92,9 @@ header.top .wrap { padding-top: 12px; padding-bottom: 10px; }
 .expl summary::before { content: "▸"; color: var(--muted); transition: transform .15s; display: inline-block; }
 .expl details[open] summary::before { transform: rotate(90deg); }
 .expl .body { padding: 0 0 10px; font-size: 15.5px; }
+.modes { display: inline-flex; gap: 2px; padding: 3px; margin: 2px 0 8px; background: var(--surface-2); border-radius: 10px; }
+.modes .mode { border: none; background: none; border-radius: 8px; padding: 5px 12px; font-size: 13.5px; color: var(--muted); min-height: 34px; }
+.modes .mode[aria-pressed="true"] { background: var(--surface); color: var(--text); font-weight: 700; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
 .body p { margin: 8px 0; }
 .body ul, .body ol { padding-left: 22px; margin: 8px 0; }
 .body li { margin: 3px 0; }
@@ -120,6 +123,50 @@ svg .node { fill: var(--surface); stroke: var(--text); stroke-width: 1.4; }
 svg .node.fill { fill: var(--accent-soft); stroke: var(--accent); }
 svg text { fill: var(--text); font-family: var(--mono); font-size: 14px; dominant-baseline: central; text-anchor: middle; }
 svg .arrow { fill: var(--muted); }
+.viz-wrap { margin-top: 14px; border-top: 1px dashed var(--line); padding-top: 10px; }
+.viz-h { font-weight: 700; font-size: 14px; }
+.viz { background: var(--surface-2); border-radius: 12px; padding: 12px 14px; margin-top: 8px; }
+.viz-t { font-size: 13.5px; color: var(--muted); margin-bottom: 6px; }
+.modes.vchoice { background: var(--surface); flex-wrap: wrap; }
+.modes.vchoice .mode[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); box-shadow: none; }
+.vin { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); margin: 2px 0 8px; }
+.vin label { display: inline-flex; align-items: center; gap: 6px; }
+.vin input { font-family: var(--mono); font-size: 14px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text); width: 15em; max-width: 100%; }
+.vin input.short { width: 6em; }
+.vleg { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.vleg span { display: inline-flex; align-items: center; gap: 4px; }
+.vleg .cell { min-width: 0; width: 12px; height: 12px; padding: 0; border-radius: 3px; border-width: 1.5px; }
+.vstage { overflow-x: auto; min-height: 44px; padding: 4px 0; }
+.vcells { display: flex; gap: 6px; flex-wrap: wrap; }
+.vc { display: flex; flex-direction: column; align-items: center; }
+.cell { min-width: 38px; height: 38px; padding: 0 6px; display: flex; align-items: center; justify-content: center; border: 1.5px solid var(--line); background: var(--surface); border-radius: 8px; font-family: var(--mono); font-size: 16px; transition: background .2s, border-color .2s, opacity .2s; }
+.cell.cmp { border-color: #d9a400; background: var(--warn-soft); }
+.cell.swap { border-color: var(--accent); background: var(--accent-soft); }
+.cell.key { border-color: var(--bad); background: var(--bad-soft); }
+.cell.done { border-color: var(--ok); background: var(--ok-soft); }
+.cell.part { border-color: var(--ok); border-style: dashed; }
+.cell.dim { opacity: .35; }
+.lab { font-size: 11px; color: var(--muted); min-height: 15px; font-family: var(--mono); }
+.vstack { display: inline-flex; flex-direction: column; gap: 4px; }
+.vstack .vc { flex-direction: row; gap: 6px; }
+.vstack .lab { width: 44px; text-align: right; }
+.vline { font-size: 13.5px; margin-top: 8px; font-family: var(--mono); }
+.vline i { color: var(--muted); font-style: normal; }
+.vmsg { font-size: 14.5px; line-height: 1.6; min-height: 3.2em; margin-top: 6px; }
+.vctl { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.vctl button { min-height: 34px; }
+.vctl button:disabled { opacity: .4; }
+.vcount { font-size: 12px; color: var(--muted); min-width: 48px; text-align: center; }
+.vtab { border-collapse: collapse; font-family: var(--mono); font-size: 13.5px; }
+.vtab th, .vtab td { border: 1px solid var(--line); padding: 4px 10px; background: var(--surface); }
+.gantt { display: flex; flex-wrap: wrap; }
+.gantt .bar { height: 42px; border: 1px solid var(--accent); background: var(--accent-soft); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px; font-family: var(--mono); }
+.gantt .bar small { font-size: 10px; color: var(--muted); }
+.gantt .bar.cur { background: var(--warn-soft); border-color: #d9a400; }
+.vsvg { max-width: 100%; height: auto; }
+svg .node.cur { fill: var(--bad-soft); stroke: var(--bad); stroke-width: 2; }
+svg .node.seen { fill: var(--ok-soft); stroke: var(--ok); }
+svg .tedge { stroke: var(--accent); stroke-width: 2.6; fill: none; }
 .memo-toggle.has::after { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: 6px; vertical-align: middle; }
 .memo { margin-top: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px; }
 .memo-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
@@ -290,11 +337,31 @@ function choose(k, restore) {
     <div class="expl">
       <details open><summary>문제 풀이</summary><div class="body">${q.answer}</div></details>
       ${q.options ? `<details ${ok ? "" : "open"}><summary>보기 해설</summary><div class="body">${q.options}</div></details>` : ""}
-      <details open><summary>개념 정리${q.ctitle ? ": " + q.ctitle : ""}</summary><div class="body">${q.concept}</div></details>
+      <details open><summary>개념 정리${q.ctitle ? ": " + q.ctitle : ""}</summary>${conceptViews(q)}${vizHtml(q)}</details>
     </div>`;
+  vizPaintAll();
   document.getElementById("nextBtn").textContent = pos === list.length - 1 ? "결과 보기" : "다음 문제 →";
   renderScore(); renderDots();
   if (!restore) document.querySelector(".result").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+/* 개념 정리 보기 방식: 기본 / ELI5(쉬운 비유) / ASD-STE(ASD-STE100식 간결한 기술 문체). 고른 방식은 다음 문제에도 이어진다 */
+const MODES = [["basic", "기본", "concept", "기본 개념 정리"],
+  ["eli5", "ELI5", "eli5", "ELI5(Explain Like I'm 5): 다섯 살 아이도 알아듣게 쉬운 비유로 설명"],
+  ["asd", "ASD-STE", "asd", "ASD-STE100: 항공 정비 문서 규칙처럼 짧은 문장, 한 개념 한 용어로 간결하게 설명"]];
+let mode = "basic";
+try { const v = localStorage.getItem(KEY + "-mode"); if (MODES.some(x => x[0] === v)) mode = v; } catch (e) {}
+function conceptViews(q) {
+  const have = MODES.filter(x => q[x[2]]);
+  const cur = have.some(x => x[0] === mode) ? mode : "basic";
+  const tabs = have.length > 1 ? `<div class="modes" role="group" aria-label="설명 방식">${have.map(x =>
+    `<button class="mode" data-mode="${x[0]}" aria-pressed="${x[0] === cur}" title="${x[3]}">${x[1]}</button>`).join("")}</div>` : "";
+  return tabs + have.map(x => `<div class="body" data-view="${x[0]}"${x[0] === cur ? "" : " hidden"}>${q[x[2]]}</div>`).join("");
+}
+function setMode(m) {
+  mode = m;
+  try { localStorage.setItem(KEY + "-mode", m); } catch (e) {}
+  document.querySelectorAll(".modes .mode").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === m));
+  document.querySelectorAll("[data-view]").forEach(v => { v.hidden = v.dataset.view !== m; });
 }
 function go(i) { pos = Math.max(0, Math.min(i, list.length)); render(); window.scrollTo({ top: 0 }); }
 
@@ -618,10 +685,14 @@ window.addEventListener("resize", () => memoResize(false));
   if (mq.addEventListener) mq.addEventListener("change", memoRedraw); else if (mq.addListener) mq.addListener(memoRedraw);
 })();
 
+/*__VIZ__*/
+
 /* ---------- 이벤트 ---------- */
 document.addEventListener("click", e => {
   const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.viz) return vizAct(t);
   if (t.dataset.memo) return memoAction(t.dataset.memo, t);
+  if (t.dataset.mode) return setMode(t.dataset.mode);
   if (t.dataset.retry) { unsolve([list[pos]]); return render(); }
   if (t.classList.contains("opt")) return choose(+t.dataset.k);
   if (t.dataset.y) { year = t.dataset.y; build(); return render(); }
@@ -646,11 +717,21 @@ document.addEventListener("click", e => {
     }
   }
 });
+document.addEventListener("submit", e => {
+  const f = e.target.closest && e.target.closest(".vin");
+  if (f) { e.preventDefault(); vizSubmit(f); }
+});
 document.addEventListener("keydown", e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (memo && memo.active) return;                     // 필기 중에는 단축키를 받지 않는다
   if (e.key === "Enter" && e.target.closest && e.target.closest(".memo, #memoBtn")) return;  // 메모 버튼의 Enter는 그 버튼만 누른다
   if (e.target.closest && e.target.closest(".memo input")) return;   // 지우개 크기 슬라이더의 화살표 키는 슬라이더만 움직인다
+  const vz = e.target.closest && e.target.closest(".viz");          // 시각화 안: 입력 칸 글자는 그대로, ←/→는 단계 이동
+  if (vz) {
+    if (e.target.tagName === "INPUT" || e.key === "Enter" || e.key === " ") return;
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); vizAct(vz.querySelector(`[data-vgo="${e.key === "ArrowLeft" ? "prev" : "next"}"]`)); }
+    return;
+  }
   if (["1","2","3","4"].includes(e.key) && document.querySelector(".opt")) return choose(+e.key - 1);
   if (e.key === "Enter" || e.key === "ArrowRight") { if (document.getElementById("nextBtn")) go(pos + 1); }
   if (e.key === "ArrowLeft" && pos > 0) go(pos - 1);

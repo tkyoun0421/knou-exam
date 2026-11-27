@@ -6,7 +6,10 @@
 과목 폴더 subjects/<slug>/ 에는 세 파일을 둔다.
   subject.json      제목·시험 이름·학년·연도 범위
   explanations.md   해설지. "# 2015학년도" 아래 "## 16. 문제 요약 — 정답 ① 답"과
-                    **문제 풀이** / **보기 해설** / **개념 정리** 세 부분, 끝에 "# 자주 반복된 주제" 표
+                    **문제 풀이** / **보기 해설** / **개념 정리** 세 부분, 개념 정리 뒤에 선택인
+                    **ELI5** / **ASD-STE**, 끝에 "# 자주 반복된 주제" 표.
+                    문항 어디에든 ```viz 블록(키: 값 줄)을 두면 개념 정리 아래 "직접 해 보기"
+                    단계별 시각화가 붙는다(tools/viz.js, type: sort·search·tree·graph·disk·frac·twos·rr·stack·ll)
   questions.py      시험지 원문 Q = {"2015-16": (문제, 지문|None, 그림키|None, [보기 4개])}
 """
 import html
@@ -37,6 +40,24 @@ def md_to_html(parts: list[str]) -> list[str]:
     return json.loads(out.stdout)
 
 
+VIZ_BLOCK = re.compile(r"^```viz\n(.*?)^```[ \t]*$\n?", re.M | re.S)
+VIZ_TYPES = {"sort", "search", "tree", "graph", "disk", "frac", "twos", "rr", "stack", "ll"}
+
+
+def viz_spec(src: str, qid: str) -> dict:
+    """```viz 블록의 "키: 값" 줄을 dict로. 화면의 단계별 시각화(tools/viz.js)가 받는다."""
+    spec = {}
+    for line in src.splitlines():
+        if line.strip():
+            k, sep, v = line.partition(":")
+            if not sep:
+                sys.exit(f"viz 블록 형식이 다릅니다({qid}): {line}")
+            spec[k.strip()] = v.strip()
+    if spec.get("type") not in VIZ_TYPES:
+        sys.exit(f"viz 블록 type을 확인하세요({qid}): {spec.get('type')}")
+    return spec
+
+
 def parse(text: str) -> tuple[list[dict], list[str]]:
     topics, topic_names = {}, []
     body, _, tail = text.partition("# 자주 반복된 주제")
@@ -59,6 +80,8 @@ def parse(text: str) -> tuple[list[dict], list[str]]:
                 sys.exit(f"제목 형식이 다릅니다: {year} {head.strip()}")
             num, stem, ans = m.groups()
             rest = rest.strip().rstrip("-").strip()
+            viz = []
+            rest = VIZ_BLOCK.sub(lambda m: viz.append(viz_spec(m.group(1), f"{year}-{num}")) or "", rest)
             i_con = rest.index("**개념 정리")
             i_opt = rest.find("**보기 해설**")
             if i_opt < 0:  # 정답 풀이가 보기 해설을 겸하는 문항
@@ -66,16 +89,18 @@ def parse(text: str) -> tuple[list[dict], list[str]]:
             else:
                 options = rest[i_opt + len("**보기 해설**"):i_con].strip()
             answer = re.sub(r"^\*\*문제 풀이\*\*:?\s*", "", rest[:i_opt].strip())
-            concept = rest[i_con:].strip()
+            concept, _, alt = rest[i_con:].partition("**ELI5**")
+            eli5, _, asd = alt.partition("**ASD-STE**")
+            concept = concept.strip()
             cm = re.match(r"\*\*개념 정리(?::\s*(.+?))?\*\*:?\s*", concept)
             questions.append({
                 "id": f"{year}-{num}", "year": year, "num": int(num), "stem": html.escape(stem),
                 "ans": html.escape(ans), "ctitle": cm.group(1) or "", "topics": topics.get(f"{year}-{num}", []),
-                "md": [answer, options, concept[cm.end():]],
+                "viz": viz, "md": [answer, options, concept[cm.end():], eli5.strip(), asd.strip()],
             })
     rendered = md_to_html([p for q in questions for p in q["md"]])
     for k, q in enumerate(questions):
-        q["answer"], q["options"], q["concept"] = rendered[3 * k:3 * k + 3]
+        q["answer"], q["options"], q["concept"], q["eli5"], q["asd"] = rendered[5 * k:5 * k + 5]
         del q["md"]
     return questions, topic_names
 
@@ -107,6 +132,10 @@ def static_card(q: dict) -> str:
     if q["options"]:
         expl += f'<h4>보기 해설</h4><div class="body">{q["options"]}</div>'
     expl += f'<h4>개념 정리{": " + q["ctitle"] if q["ctitle"] else ""}</h4><div class="body">{q["concept"]}</div>'
+    if q["eli5"]:
+        expl += f'<h4>ELI5: 쉬운 비유로</h4><div class="body">{q["eli5"]}</div>'
+    if q["asd"]:
+        expl += f'<h4>ASD-STE: 간결한 기술 문체로</h4><div class="body">{q["asd"]}</div>'
     return (f'<article class="card" id="q{q["id"]}"><div class="meta"><span class="yr">{q["year"]}학년도 {q["num"]}번</span>'
             + "".join(f'<span class="tag">{t}</span>' for t in q["topics"]) + "</div>"
             + f'<div class="qtext">{q["num"]}. {q["text"]}</div>'
@@ -142,6 +171,7 @@ def build_subject(slug: str) -> dict:
     title = f'{meta["title"]} {meta["exam"]} 기출'
     page = ((TOOLS / "template.html").read_text(encoding="utf-8")
             .replace("/*__DATA__*/null", data)
+            .replace("/*__VIZ__*/", (TOOLS / "viz.js").read_text(encoding="utf-8"))
             .replace("<!--__STATIC__-->", static_page(questions, url))
             .replace("__TITLE__", html.escape(title))
             .replace("__KEY__", f"knou-exam-{slug}-v1"))
