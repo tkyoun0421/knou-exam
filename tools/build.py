@@ -6,7 +6,7 @@
 과목 폴더 subjects/<slug>/ 에는 세 파일을 둔다.
   subject.json      제목·시험 이름·학년·연도 범위
   explanations.md   해설지. "# 2015학년도" 아래 "## 16. 문제 요약 — 정답 ① 답"과
-                    **정답** / **보기 해설** / **개념 정리** 세 부분, 끝에 "# 자주 반복된 주제" 표
+                    **문제 풀이** / **보기 해설** / **개념 정리** 세 부분, 끝에 "# 자주 반복된 주제" 표
   questions.py      시험지 원문 Q = {"2015-16": (문제, 지문|None, 그림키|None, [보기 4개])}
 """
 import html
@@ -65,7 +65,7 @@ def parse(text: str) -> tuple[list[dict], list[str]]:
                 i_opt, options = i_con, ""
             else:
                 options = rest[i_opt + len("**보기 해설**"):i_con].strip()
-            answer = re.sub(r"^\*\*정답\*\*:?\s*", "", rest[:i_opt].strip())
+            answer = re.sub(r"^\*\*문제 풀이\*\*:?\s*", "", rest[:i_opt].strip())
             concept = rest[i_con:].strip()
             cm = re.match(r"\*\*개념 정리(?::\s*(.+?))?\*\*:?\s*", concept)
             questions.append({
@@ -103,7 +103,7 @@ def attach_exam(questions: list[dict], qfile: Path) -> None:
 def static_card(q: dict) -> str:
     """JavaScript가 돌지 않는 미리보기에서도 문제와 해설이 보이게 하는 정적 카드."""
     opts = "".join(f'<li class="opt"><span class="n">{CIRCLED[i]}</span><span>{o}</span></li>' for i, o in enumerate(q["opts"]))
-    expl = f'<h4>정답 해설</h4><div class="body">{q["answer"]}</div>'
+    expl = f'<h4>문제 풀이</h4><div class="body">{q["answer"]}</div>'
     if q["options"]:
         expl += f'<h4>보기 해설</h4><div class="body">{q["options"]}</div>'
     expl += f'<h4>개념 정리{": " + q["ctitle"] if q["ctitle"] else ""}</h4><div class="body">{q["concept"]}</div>'

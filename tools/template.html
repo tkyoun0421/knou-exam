@@ -279,7 +279,7 @@ function choose(k) {
   document.getElementById("after").innerHTML = `
     <div class="result ${ok ? "ok" : "bad"}">${ok ? "✓ 정답입니다" : "✗ 틀렸습니다"} <span>정답 ${q.ans}</span></div>
     <div class="expl">
-      <details open><summary>정답 해설</summary><div class="body">${q.answer}</div></details>
+      <details open><summary>문제 풀이</summary><div class="body">${q.answer}</div></details>
       ${q.options ? `<details ${ok ? "" : "open"}><summary>보기 해설</summary><div class="body">${q.options}</div></details>` : ""}
       <details open><summary>개념 정리${q.ctitle ? ": " + q.ctitle : ""}</summary><div class="body">${q.concept}</div></details>
     </div>`;
