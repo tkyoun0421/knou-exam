@@ -9,7 +9,7 @@
 :root {
   --bg: #f6f5f1; --surface: #ffffff; --surface-2: #f0eee8; --text: #1f1d1a; --muted: #6b665d;
   --line: #dedad1; --accent: #2f5bd3; --accent-soft: #e6ecfb;
-  --ok: #1d7a46; --ok-soft: #e3f3e9; --bad: #c0392b; --bad-soft: #fbe7e4; --warn-soft: #fff6dc;
+  --ink: #1f1d1a; --ok: #1d7a46; --ok-soft: #e3f3e9; --bad: #c0392b; --bad-soft: #fbe7e4; --warn-soft: #fff6dc;
   --mono: ui-monospace, "D2Coding", "SF Mono", Menlo, Consolas, monospace;
   color-scheme: light;
 }
@@ -17,14 +17,14 @@
   :root:not([data-theme="light"]) {
     --bg: #161616; --surface: #1f1f1f; --surface-2: #2a2a2a; --text: #ecebe8; --muted: #a29d94;
     --line: #3a3835; --accent: #7d9cf0; --accent-soft: #23304f;
-    --ok: #5cc98a; --ok-soft: #173325; --bad: #f08074; --bad-soft: #3d1f1b; --warn-soft: #3a3220;
+    --ink: #ecebe8; --ok: #5cc98a; --ok-soft: #173325; --bad: #f08074; --bad-soft: #3d1f1b; --warn-soft: #3a3220;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #161616; --surface: #1f1f1f; --surface-2: #2a2a2a; --text: #ecebe8; --muted: #a29d94;
   --line: #3a3835; --accent: #7d9cf0; --accent-soft: #23304f;
-  --ok: #5cc98a; --ok-soft: #173325; --bad: #f08074; --bad-soft: #3d1f1b; --warn-soft: #3a3220;
+  --ink: #ecebe8; --ok: #5cc98a; --ok-soft: #173325; --bad: #f08074; --bad-soft: #3d1f1b; --warn-soft: #3a3220;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -119,6 +119,21 @@ svg .node { fill: var(--surface); stroke: var(--text); stroke-width: 1.4; }
 svg .node.fill { fill: var(--accent-soft); stroke: var(--accent); }
 svg text { fill: var(--text); font-family: var(--mono); font-size: 14px; dominant-baseline: central; text-anchor: middle; }
 svg .arrow { fill: var(--muted); }
+.memo-toggle.has::after { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: 6px; vertical-align: middle; }
+.memo { margin-top: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px; }
+.memo-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.memo-tools button { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 6px 12px; font-size: 14px; min-height: 38px; }
+.memo-tools button[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+.memo-tools button:disabled { opacity: .45; cursor: default; }
+.memo-tools button.armed { border-color: var(--bad); color: var(--bad); }
+.memo-tools .grow { margin-left: auto; }
+.memo canvas {
+  display: block; width: 100%; border-radius: 10px; cursor: crosshair;
+  background: var(--surface-2) repeating-linear-gradient(to bottom, transparent 0 39px, var(--line) 39px 40px);
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.memo.erasing canvas { cursor: cell; }
+.memo-hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
 .nojs .js-only, .js .nojs-only { display: none !important; }
 .nojs header.top { position: static; }
 .nojs-note { background: var(--warn-soft); border-radius: 10px; padding: 12px 16px; margin: 20px 0 0; font-size: 15px; }
@@ -3432,6 +3447,7 @@ function renderDots() {
 
 /* ---------- 문제 화면 ---------- */
 function render() {
+  memoUnmount();
   renderYears(); renderScore(); renderDots();
   const main = document.getElementById("main");
   if (!list.length) {
@@ -3455,10 +3471,13 @@ function render() {
     <div id="after"></div>
     <div class="nav">
       <button id="prevBtn" ${pos === 0 ? "disabled" : ""}>← 이전</button>
+      <button class="memo-toggle js-only" id="memoBtn" data-memo="toggle">메모장 열기</button>
       <button class="next" id="nextBtn">${pos === list.length - 1 ? "결과 보기" : "건너뛰기 →"}</button>
     </div>
     <div class="hint">키보드: 1~4 보기 선택 · Enter/→ 다음 · ← 이전</div>
   </article>`;
+  if (memoOpen[q.id]) memoMount(q.id);
+  memoLabel();
 }
 function choose(k) {
   if (answered !== null) return;
@@ -3502,9 +3521,248 @@ function renderSummary() {
   </article>`;
 }
 
+/* ---------- 손글씨 메모 ----------
+   획 하나 = [x, y, 압력, x, y, 압력, ...] (캔버스 CSS 픽셀 기준). 문제별로 localStorage에 저장한다.
+   render()가 main을 통째로 다시 그리므로, 메모장 DOM은 render 때마다 떼었다가(memoUnmount) 다시 붙인다(memoMount).
+   획·되돌리기 기록은 memoCache에 남아 있어 문제를 오가도 그대로다. */
+const MEMO_H = 400, MEMO_GROW = 300, MEMO_MAX_H = 2400, MEMO_UNDO = 100, ERASE_R = 10;
+const MAX_CANVAS_PX = 16e6;        // iOS Safari 캔버스 면적 한도(약 16.7M px) 아래로 맞춘다
+const memoCache = {};              // id -> { h, strokes, undo }
+const memoOpen = {};               // id -> true: 이번 방문 동안 펼쳐 둔 문제
+let memoTool = "pen";              // "pen" | "eraser"
+let memo = null;                   // 지금 화면에 붙은 메모장
+let penSeen = false;               // 펜 입력을 한 번이라도 받았으면 손가락은 스크롤만 한다
+try { penSeen = localStorage.getItem(KEY + "-pen") === "1"; } catch (e) {}
+
+function memoKey(id) { return KEY + "-memo-" + id; }
+function memoState(id) {
+  if (!memoCache[id]) {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(memoKey(id))); } catch (e) {}
+    const ok = saved && Array.isArray(saved.s);
+    memoCache[id] = { h: ok && saved.h > 0 ? saved.h : MEMO_H, strokes: ok ? saved.s : [], undo: [] };
+  }
+  return memoCache[id];
+}
+function memoSave(id) {
+  const st = memoCache[id]; if (!st) return;
+  try {
+    if (!st.strokes.length && st.h === MEMO_H) localStorage.removeItem(memoKey(id));
+    else localStorage.setItem(memoKey(id), JSON.stringify({ h: st.h, s: st.strokes }));
+  } catch (e) {}
+}
+function memoHasInk(id) {
+  if (memoCache[id]) return memoCache[id].strokes.length > 0;
+  try { return !!localStorage.getItem(memoKey(id)); } catch (e) { return false; }
+}
+function memoLabel() {
+  const b = document.getElementById("memoBtn"); if (!b) return;
+  const id = list[pos];
+  b.textContent = memoOpen[id] ? "메모장 닫기" : "메모장 열기";
+  b.classList.toggle("has", memoHasInk(id));
+}
+
+function memoMount(id) {
+  const card = document.getElementById("card"); if (!card) return;
+  const el = document.createElement("section");
+  el.className = "memo js-only"; el.id = "memo";
+  el.innerHTML = `
+    <div class="memo-tools">
+      <button data-memo="pen">펜</button>
+      <button data-memo="eraser">지우개</button>
+      <button data-memo="undo">되돌리기</button>
+      <button data-memo="clear">전체 지우기</button>
+      <button class="grow" data-memo="grow">칸 늘리기</button>
+    </div>
+    <canvas aria-label="손글씨 메모"></canvas>
+    <div class="memo-hint">${penSeen ? "펜으로 쓰고, 손가락으로는 스크롤합니다." : "펜을 한 번 쓰면 그 뒤로는 손가락으로 스크롤합니다."}</div>`;
+  card.insertAdjacentElement("afterend", el);
+  const canvas = el.querySelector("canvas");
+  const m = { id, st: memoState(id), el, canvas, ctx: canvas.getContext("2d"), w: 0, active: null, scroll: null, clearTimer: 0 };
+  memo = m;
+  canvas.addEventListener("pointerdown", e => memoDown(m, e));
+  canvas.addEventListener("pointermove", e => memoMove(m, e));
+  canvas.addEventListener("pointerup", e => memoUp(m, e));
+  canvas.addEventListener("pointercancel", e => memoUp(m, e));
+  canvas.addEventListener("contextmenu", e => e.preventDefault());
+  memoResize(true); memoTools();
+}
+function memoUnmount() {
+  if (!memo) return;
+  if (memo.active) memoSave(memo.id);
+  clearTimeout(memo.clearTimer);
+  memo.el.remove(); memo = null;
+}
+function memoTools() {
+  if (!memo) return;
+  const q = s => memo.el.querySelector(`[data-memo="${s}"]`);
+  q("pen").setAttribute("aria-pressed", memoTool === "pen");
+  q("eraser").setAttribute("aria-pressed", memoTool === "eraser");
+  q("undo").disabled = !memo.st.undo.length;
+  q("clear").disabled = !memo.st.strokes.length;
+  q("grow").disabled = memo.st.h >= MEMO_MAX_H;
+  memo.el.classList.toggle("erasing", memoTool === "eraser");
+}
+// 캔버스 실제 픽셀 = CSS 크기 × devicePixelRatio. 너무 크면 배율을 낮춘다
+function memoResize(force) {
+  if (!memo) return;
+  const c = memo.canvas, w = c.clientWidth, h = memo.st.h;
+  if (!force && w === memo.w) return;
+  memo.w = w;
+  const dpr = Math.min(window.devicePixelRatio || 1, Math.sqrt(MAX_CANVAS_PX / Math.max(1, w * h)));
+  c.style.height = h + "px";
+  c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+  memo.ctx.setTransform(c.width / w || 1, 0, 0, c.height / h, 0, 0);
+  memoRedraw();
+}
+
+/* 그리기: 점과 점 사이를 중간점 기준 2차 곡선으로 잇고, 구간마다 두 점의 압력 평균으로 굵기를 정한다 */
+function inkWidth(p) { return 0.7 + p * 3.3; }
+function inkStyle(m) {
+  const ink = getComputedStyle(m.canvas).getPropertyValue("--ink").trim() || "#1f1d1a";
+  const x = m.ctx; x.strokeStyle = x.fillStyle = ink; x.lineCap = x.lineJoin = "round";
+}
+function drawSeg(x, s, i) {        // i번째 점(1 이상)까지 들어왔을 때 새로 생기는 구간
+  const j = (i - 1) * 3, k = i * 3;
+  const sx = i === 1 ? s[0] : (s[j - 3] + s[j]) / 2, sy = i === 1 ? s[1] : (s[j - 2] + s[j + 1]) / 2;
+  x.lineWidth = inkWidth((s[j + 2] + s[k + 2]) / 2);
+  x.beginPath(); x.moveTo(sx, sy);
+  x.quadraticCurveTo(s[j], s[j + 1], (s[j] + s[k]) / 2, (s[j + 1] + s[k + 1]) / 2);
+  x.stroke();
+}
+function drawTail(x, s) {          // 마지막 중간점에서 끝점까지(점 하나짜리 획은 동그라미)
+  const n = s.length / 3, k = (n - 1) * 3;
+  if (n === 1) { x.beginPath(); x.arc(s[0], s[1], inkWidth(s[2]) / 2, 0, Math.PI * 2); x.fill(); return; }
+  const j = k - 3;
+  x.lineWidth = inkWidth(s[k + 2]);
+  x.beginPath(); x.moveTo((s[j] + s[k]) / 2, (s[j + 1] + s[k + 1]) / 2); x.lineTo(s[k], s[k + 1]); x.stroke();
+}
+function memoRedraw() {
+  if (!memo) return;
+  const x = memo.ctx;
+  x.clearRect(0, 0, memo.w, memo.st.h);
+  inkStyle(memo);
+  memo.st.strokes.forEach(s => { for (let i = 1; i < s.length / 3; i++) drawSeg(x, s, i); drawTail(x, s); });
+}
+
+function memoPoint(m, e, prev) {
+  const r = m.canvas.getBoundingClientRect();
+  let p = 0.5;                     // 마우스·손가락은 압력이 없으니 중간 굵기
+  if (e.pointerType === "pen") {
+    p = Math.max(0.05, e.pressure || 0);
+    if (prev !== undefined) p = prev * 0.5 + p * 0.5;   // 압력이 튀지 않게 살짝 평균
+  }
+  return [Math.round((e.clientX - r.left) * 10) / 10, Math.round((e.clientY - r.top) * 10) / 10, Math.round(p * 100) / 100];
+}
+function memoSnap(st) { st.undo.push(st.strokes.slice()); if (st.undo.length > MEMO_UNDO) st.undo.shift(); }
+function memoDown(m, e) {
+  if (memo !== m) return;
+  if (e.pointerType === "pen" && !penSeen) {
+    penSeen = true; try { localStorage.setItem(KEY + "-pen", "1"); } catch (e2) {}
+  }
+  // 펜을 쓰는 기기라면 손가락·손바닥은 필기하지 않고 페이지를 스크롤한다(캔버스는 touch-action: none이라 직접 굴린다)
+  if (e.pointerType === "touch" && penSeen) {
+    if (!m.active && !m.scroll) m.scroll = { id: e.pointerId, y: e.clientY };
+    return;
+  }
+  if (m.active || (e.pointerType === "mouse" && e.button !== 0)) return;
+  e.preventDefault();
+  m.scroll = null;
+  const f = document.activeElement;
+  if (f && f !== document.body && f.blur) f.blur();      // 메모 버튼에 남은 포커스가 단축키를 가로채지 않게
+  try { m.canvas.setPointerCapture(e.pointerId); } catch (e2) {}
+  const erase = memoTool === "eraser" || (e.buttons & 32) > 0;   // S펜 지우개 버튼
+  m.active = { id: e.pointerId, erase, stroke: null, snapped: false };
+  if (erase) return memoErase(m, e);
+  memoSnap(m.st);
+  m.active.stroke = memoPoint(m, e);
+  m.st.strokes.push(m.active.stroke);
+  inkStyle(m);
+}
+function memoMove(m, e) {
+  if (memo !== m) return;
+  if (m.scroll && m.scroll.id === e.pointerId) {
+    window.scrollBy(0, m.scroll.y - e.clientY); m.scroll.y = e.clientY; return;
+  }
+  const a = m.active; if (!a || a.id !== e.pointerId) return;
+  e.preventDefault();
+  const evs = (e.getCoalescedEvents && e.getCoalescedEvents()) || [];
+  (evs.length ? evs : [e]).forEach(ev => {
+    if (a.erase) return memoErase(m, ev);
+    const s = a.stroke, n = s.length;
+    const pt = memoPoint(m, ev, s[n - 1]);
+    if (Math.hypot(pt[0] - s[n - 3], pt[1] - s[n - 2]) < 0.8) return;
+    s.push(pt[0], pt[1], pt[2]);
+    drawSeg(m.ctx, s, s.length / 3 - 1);
+  });
+}
+function memoUp(m, e) {
+  if (m.scroll && m.scroll.id === e.pointerId) m.scroll = null;
+  const a = m.active; if (!a || a.id !== e.pointerId) return;
+  m.active = null;
+  if (a.stroke && memo === m) drawTail(m.ctx, a.stroke);
+  memoSave(m.id);
+  if (memo === m) { memoTools(); memoLabel(); }
+}
+// 지우개: 문지른 자리에 닿은 획을 통째로 지운다. 한 번 문지르는 동안 지운 것은 되돌리기 한 번으로 돌아온다
+function memoErase(m, e) {
+  const r = m.canvas.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+  const keep = m.st.strokes.filter(s => !strokeHit(s, px, py));
+  if (keep.length === m.st.strokes.length) return;
+  if (!m.active.snapped) { memoSnap(m.st); m.active.snapped = true; }
+  m.st.strokes = keep;
+  memoRedraw();
+}
+function strokeHit(s, px, py) {
+  for (let k = 0; k < s.length; k += 3) {
+    const lim = ERASE_R + inkWidth(s[k + 2]) / 2;
+    let d;
+    if (k === 0) d = Math.hypot(px - s[0], py - s[1]);
+    else {                         // 점에서 선분까지 거리
+      const ax = s[k - 3], ay = s[k - 2], dx = s[k] - ax, dy = s[k + 1] - ay, L = dx * dx + dy * dy;
+      const t = L ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L)) : 0;
+      d = Math.hypot(px - ax - t * dx, py - ay - t * dy);
+    }
+    if (d <= lim) return true;
+  }
+  return false;
+}
+function memoAction(act, t) {
+  const id = list[pos];
+  if (act === "toggle") {
+    if (memoOpen[id]) { delete memoOpen[id]; memoUnmount(); }
+    else { memoOpen[id] = true; memoMount(id); memo.el.scrollIntoView({ behavior: "smooth", block: "nearest" }); }
+    return memoLabel();
+  }
+  if (!memo || memo.active) return;
+  const st = memo.st;
+  if (act === "pen" || act === "eraser") memoTool = act;
+  else if (act === "undo") { if (st.undo.length) { st.strokes = st.undo.pop(); memoRedraw(); memoSave(id); } }
+  else if (act === "grow") { st.h = Math.min(MEMO_MAX_H, st.h + MEMO_GROW); memoResize(true); memoSave(id); }
+  else if (act === "clear") {
+    // 두 번 눌러 확인한다(confirm()은 쓰지 않는다)
+    clearTimeout(memo.clearTimer);
+    if (t.classList.contains("armed")) {
+      memoSnap(st); st.strokes = []; memoRedraw(); memoSave(id);
+      t.classList.remove("armed"); t.textContent = "전체 지우기";
+    } else {
+      t.classList.add("armed"); t.textContent = "한 번 더 누르면 지웁니다";
+      memo.clearTimer = setTimeout(() => { t.classList.remove("armed"); t.textContent = "전체 지우기"; }, 3000);
+    }
+  }
+  memoTools(); memoLabel();
+}
+window.addEventListener("resize", () => memoResize(false));
+(function () {                     // 시스템 다크 모드가 바뀌면 잉크 색을 다시 칠한다
+  const mq = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
+  if (!mq) return;
+  if (mq.addEventListener) mq.addEventListener("change", memoRedraw); else if (mq.addListener) mq.addListener(memoRedraw);
+})();
+
 /* ---------- 이벤트 ---------- */
 document.addEventListener("click", e => {
   const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.memo) return memoAction(t.dataset.memo, t);
   if (t.classList.contains("opt")) return choose(+t.dataset.k);
   if (t.dataset.y) { year = t.dataset.y; build(); return render(); }
   if (t.dataset.i !== undefined) return go(+t.dataset.i);
@@ -3523,12 +3781,15 @@ document.addEventListener("click", e => {
       return;
     case "theme": {
       const r = document.documentElement, dark = getComputedStyle(r).colorScheme === "dark";
-      r.dataset.theme = dark ? "light" : "dark"; try { localStorage.setItem(KEY + "-theme", r.dataset.theme); } catch (e) {} return;
+      r.dataset.theme = dark ? "light" : "dark"; try { localStorage.setItem(KEY + "-theme", r.dataset.theme); } catch (e) {}
+      memoRedraw(); return;
     }
   }
 });
 document.addEventListener("keydown", e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (memo && memo.active) return;                     // 필기 중에는 단축키를 받지 않는다
+  if (e.key === "Enter" && e.target.closest && e.target.closest(".memo, #memoBtn")) return;  // 메모 버튼의 Enter는 그 버튼만 누른다
   if (["1","2","3","4"].includes(e.key) && document.querySelector(".opt")) return choose(+e.key - 1);
   if (e.key === "Enter" || e.key === "ArrowRight") { if (document.getElementById("nextBtn")) go(pos + 1); }
   if (e.key === "ArrowLeft" && pos > 0) go(pos - 1);
