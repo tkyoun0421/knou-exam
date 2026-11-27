@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>방통대 기출 풀이</title>
+<meta name="description" content="한국방송통신대학교 기출문제를 풀고 바로 해설과 개념 정리를 보는 페이지">
+<style>
+:root {
+  --bg: #f6f5f1; --surface: #ffffff; --text: #1f1d1a; --muted: #6b665d; --line: #dedad1; --accent: #2f5bd3;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #161616; --surface: #1f1f1f; --text: #ecebe8; --muted: #a29d94; --line: #3a3835; --accent: #7d9cf0; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 16px/1.7 "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+main { max-width: 820px; margin: 0 auto; padding: 48px 16px 80px; }
+h1 { font-size: clamp(28px, 6vw, 40px); line-height: 1.15; margin: 0 0 12px; letter-spacing: -0.02em; }
+.lead { color: var(--muted); margin: 0 0 28px; }
+.list { display: grid; gap: 12px; }
+.subj { display: grid; gap: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+  padding: 18px 20px; text-decoration: none; color: var(--text); transition: border-color .12s; }
+.subj:hover, .subj:focus-visible { border-color: var(--accent); outline: none; }
+.subj .name { font-size: 20px; font-weight: 700; }
+.subj .sub, .subj .cnt { font-size: 14px; color: var(--muted); }
+.note { margin-top: 36px; font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>방통대 기출 풀이</h1>
+  <p class="lead">문제를 풀면 바로 정답과 해설, 개념 정리가 나옵니다. 틀린 문제만 모아 다시 풀 수 있고, 기록은 이 브라우저에 저장됩니다.</p>
+  <div class="list"><!--__SUBJECTS__--></div>
+  <p class="note">정답과 해설은 공식 답안이 아니라 교재 내용으로 직접 풀어 정리한 것입니다. 틀린 곳이 있으면 저장소 이슈로 알려 주세요.</p>
+</main>
+</body>
+</html>

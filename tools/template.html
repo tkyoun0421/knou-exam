@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="ko" class="nojs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<script>document.documentElement.className = "js";</script>
+<style>
+:root {
+  --bg: #f6f5f1; --surface: #ffffff; --surface-2: #f0eee8; --text: #1f1d1a; --muted: #6b665d;
+  --line: #dedad1; --accent: #2f5bd3; --accent-soft: #e6ecfb;
+  --ok: #1d7a46; --ok-soft: #e3f3e9; --bad: #c0392b; --bad-soft: #fbe7e4; --warn-soft: #fff6dc;
+  --mono: ui-monospace, "D2Coding", "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #161616; --surface: #1f1f1f; --surface-2: #2a2a2a; --text: #ecebe8; --muted: #a29d94;
+    --line: #3a3835; --accent: #7d9cf0; --accent-soft: #23304f;
+    --ok: #5cc98a; --ok-soft: #173325; --bad: #f08074; --bad-soft: #3d1f1b; --warn-soft: #3a3220;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #161616; --surface: #1f1f1f; --surface-2: #2a2a2a; --text: #ecebe8; --muted: #a29d94;
+  --line: #3a3835; --accent: #7d9cf0; --accent-soft: #23304f;
+  --ok: #5cc98a; --ok-soft: #173325; --bad: #f08074; --bad-soft: #3d1f1b; --warn-soft: #3a3220;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 16px/1.7 "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+.wrap { max-width: 820px; margin: 0 auto; padding: 0 16px 96px; }
+
+header.top { position: sticky; top: 0; z-index: 5; background: var(--bg); background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+header.top .wrap { padding-top: 12px; padding-bottom: 10px; }
+.title-row { display: flex; align-items: center; gap: 12px; }
+.home { text-decoration: none; color: var(--muted); font-size: 18px; padding: 0 4px; }
+.title-row h1 { font-size: 17px; margin: 0; letter-spacing: -0.01em; flex: 1; }
+.score { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.score b.ok { color: var(--ok); } .score b.bad { color: var(--bad); }
+.icon-btn { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 4px 10px; font-size: 13px; }
+
+.controls { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 4px 12px; font-size: 13px; }
+.chip[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+.chip.toggle[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+.dots { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
+.dot { width: 26px; height: 22px; border-radius: 5px; border: 1px solid var(--line); background: var(--surface); font-size: 11px; line-height: 20px; text-align: center; padding: 0; color: var(--muted); }
+.dot.ok { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
+.dot.bad { background: var(--bad-soft); border-color: var(--bad); color: var(--bad); }
+.dot.cur { outline: 2px solid var(--accent); outline-offset: 1px; color: var(--text); font-weight: 700; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 22px 22px 18px; margin-top: 20px; }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.meta .yr { font-weight: 700; color: var(--text); }
+.tag { background: var(--surface-2); border-radius: 6px; padding: 1px 8px; font-size: 12px; }
+.prev { margin-left: auto; font-size: 12px; }
+.prev.ok { color: var(--ok); } .prev.bad { color: var(--bad); }
+.qtext { font-size: 18px; font-weight: 600; line-height: 1.6; margin: 10px 0 14px; letter-spacing: -0.01em; }
+.qtext u { text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.qbox { border: 1px solid var(--line); background: var(--surface-2); border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; font-size: 15px; }
+.fig { display: flex; justify-content: center; margin: 4px 0 16px; }
+.fig svg { max-width: 100%; height: auto; }
+
+.opts { display: grid; gap: 8px; }
+.opt { display: flex; gap: 12px; align-items: flex-start; text-align: left; width: 100%; border: 1.5px solid var(--line); background: var(--surface); border-radius: 10px; padding: 11px 14px; font-size: 15.5px; line-height: 1.55; transition: border-color .12s, background .12s; }
+.opt:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); }
+.opt .n { font-weight: 700; flex: none; width: 1.2em; }
+.opt:disabled { cursor: default; }
+.opt.right { border-color: var(--ok); background: var(--ok-soft); }
+.opt.wrong { border-color: var(--bad); background: var(--bad-soft); }
+.opt.dim { opacity: .55; }
+.opt .mark { margin-left: auto; font-weight: 700; flex: none; }
+.opt.right .mark { color: var(--ok); } .opt.wrong .mark { color: var(--bad); }
+
+.result { margin-top: 16px; border-radius: 10px; padding: 12px 16px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+.result.ok { background: var(--ok-soft); color: var(--ok); }
+.result.bad { background: var(--bad-soft); color: var(--bad); }
+.result span { font-weight: 500; color: var(--text); }
+
+.expl { margin-top: 14px; }
+.expl details { border-top: 1px solid var(--line); padding: 4px 0; }
+.expl summary { cursor: pointer; font-weight: 700; padding: 10px 0; list-style: none; display: flex; align-items: center; gap: 8px; }
+.expl summary::-webkit-details-marker { display: none; }
+.expl summary::before { content: "▸"; color: var(--muted); transition: transform .15s; display: inline-block; }
+.expl details[open] summary::before { transform: rotate(90deg); }
+.expl .body { padding: 0 0 10px; font-size: 15.5px; }
+.body p { margin: 8px 0; }
+.body ul, .body ol { padding-left: 22px; margin: 8px 0; }
+.body li { margin: 3px 0; }
+.body table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 14.5px; display: block; overflow-x: auto; }
+.body th, .body td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+.body th { background: var(--surface-2); white-space: nowrap; }
+.body code { font-family: var(--mono); font-size: .9em; background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
+.body pre { background: var(--surface-2); border-radius: 8px; padding: 12px 14px; overflow-x: auto; line-height: 1.35; }
+.body pre code { background: none; padding: 0; font-size: 13.5px; }
+.body blockquote { margin: 10px 0; padding: 8px 14px; background: var(--warn-soft); border-radius: 8px; border-left: 3px solid #d9a400; }
+.body strong { font-weight: 700; }
+
+.nav { display: flex; gap: 8px; margin-top: 18px; }
+.nav button { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 10px 16px; font-size: 15px; }
+.nav .next { margin-left: auto; background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 700; }
+.hint { font-size: 12px; color: var(--muted); margin-top: 10px; text-align: center; }
+
+.summary h2 { margin: 0 0 6px; font-size: 22px; }
+.summary .big { font-size: 40px; font-weight: 800; letter-spacing: -0.02em; }
+.summary ul { padding-left: 0; list-style: none; }
+.summary li button { border: none; background: none; padding: 4px 0; text-align: left; color: var(--accent); }
+.empty { color: var(--muted); text-align: center; padding: 40px 0; }
+
+svg .edge { stroke: var(--muted); stroke-width: 1.6; fill: none; }
+svg .node { fill: var(--surface); stroke: var(--text); stroke-width: 1.4; }
+svg .node.fill { fill: var(--accent-soft); stroke: var(--accent); }
+svg text { fill: var(--text); font-family: var(--mono); font-size: 14px; dominant-baseline: central; text-anchor: middle; }
+svg .arrow { fill: var(--muted); }
+.nojs .js-only, .js .nojs-only { display: none !important; }
+.nojs header.top { position: static; }
+.nojs-note { background: var(--warn-soft); border-radius: 10px; padding: 12px 16px; margin: 20px 0 0; font-size: 15px; }
+.nojs-note p { margin: 0 0 10px; }
+.open-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.open-btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 700; font-size: 15px; text-decoration: none; }
+.open-btn.ghost { background: var(--surface); color: var(--text); border: 1px solid var(--line); }
+a.chip { text-decoration: none; color: var(--text); }
+a.chip.open { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+.toc { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.toc a { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 4px 12px; font-size: 13px; color: var(--text); text-decoration: none; }
+.yhead { margin: 36px 0 0; font-size: 20px; }
+ol.opts { list-style: none; padding: 0; margin: 0; }
+li.opt { cursor: default; }
+details.expl { margin-top: 14px; border-top: 1px solid var(--line); }
+details.expl > summary { cursor: pointer; font-weight: 700; padding: 12px 0; color: var(--accent); }
+details.expl h4 { margin: 18px 0 4px; font-size: 15px; }
+.ylab { font-size: 11px; color: var(--muted); font-weight: 700; line-height: 22px; margin: 0 2px 0 6px; }
+.ylab:first-child { margin-left: 0; }
+@media (max-width: 640px) {
+  header.top { position: static; backdrop-filter: none; }
+}
+@media (max-width: 520px) {
+  .card { padding: 16px 14px 14px; }
+  .qtext { font-size: 16.5px; }
+  .dot { width: 22px; font-size: 10px; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="title-row">
+      <a class="home" href="../" title="과목 목록">←</a>
+      <h1>__TITLE__</h1>
+      <span class="score js-only" id="score"></span>
+      <button class="icon-btn js-only" id="theme" title="밝게/어둡게">◐</button>
+    </div>
+    <div class="controls js-only" id="years"></div>
+    <div class="controls js-only">
+      <button class="chip toggle" id="wrongOnly" aria-pressed="false">틀린 문제만</button>
+      <button class="chip toggle" id="shuffle" aria-pressed="false">순서 섞기</button>
+      <button class="chip" id="reset">기록 지우기</button>
+    </div>
+    <div class="dots js-only" id="dots"></div>
+  </div>
+</header>
+<main class="wrap" id="main"><!--__STATIC__--></main>
+
+<script>
+const DATA = /*__DATA__*/null;
+const QS = DATA.questions;
+const BY_ID = Object.fromEntries(QS.map(q => [q.id, q]));
+const CIRCLED = ["①", "②", "③", "④"];
+const KEY = "__KEY__";
+
+function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(record)); } catch (e) {} }
+let record = load();
+function rec(id) { return record[id] ? record[id].ok : undefined; }               // id -> { ok: bool, pick: 0..3 }
+let year = "전체";
+let wrongOnly = false, shuffled = false;
+let list = [], pos = 0;
+let answered = null;               // 이번 화면에서 고른 보기
+
+/* ---------- 목록 ---------- */
+function build() {
+  list = QS.filter(q => (year === "전체" || q.year === year) && (!wrongOnly || rec(q.id) === false)).map(q => q.id);
+  if (shuffled) for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+  pos = 0;
+}
+function renderYears() {
+  const years = ["전체", ...new Set(QS.map(q => q.year))];
+  document.getElementById("years").innerHTML = years.map(y =>
+    `<button class="chip" aria-pressed="${y === year}" data-y="${y}">${y === "전체" ? "전체 75문항" : y + "학년도"}</button>`).join("");
+}
+function renderScore() {
+  const ids = year === "전체" ? QS.map(q => q.id) : QS.filter(q => q.year === year).map(q => q.id);
+  const ok = ids.filter(i => rec(i) === true).length, bad = ids.filter(i => rec(i) === false).length;
+  document.getElementById("score").innerHTML = `<b class="ok">${ok}</b> 맞힘 · <b class="bad">${bad}</b> 틀림 · ${ids.length - ok - bad} 남음`;
+}
+function renderDots() {
+  let lastYear = null;
+  document.getElementById("dots").innerHTML = list.map((id, i) => {
+    const r = record[id], q = BY_ID[id];
+    const lab = year === "전체" && !shuffled && q.year !== lastYear ? `<span class="ylab">'${q.year.slice(2)}</span>` : "";
+    lastYear = q.year;
+    return `${lab}<button class="dot ${r ? (r.ok ? "ok" : "bad") : ""} ${i === pos ? "cur" : ""}" data-i="${i}" title="${q.year}-${q.num}">${shuffled ? i + 1 : q.num}</button>`;
+  }).join("");
+}
+
+/* ---------- 문제 화면 ---------- */
+function render() {
+  renderYears(); renderScore(); renderDots();
+  const main = document.getElementById("main");
+  if (!list.length) {
+    main.innerHTML = `<div class="card empty">${wrongOnly ? "틀린 문제가 없습니다. 👏" : "문제가 없습니다."}</div>`;
+    return;
+  }
+  if (pos >= list.length) return renderSummary();
+  const q = BY_ID[list[pos]];
+  const prev = record[q.id];
+  answered = null;
+  main.innerHTML = `
+  <article class="card" id="card">
+    <div class="meta"><span class="yr">${q.year}학년도 ${q.num}번</span>
+      ${q.topics.map(t => `<span class="tag">${t}</span>`).join("")}
+      ${prev ? `<span class="prev ${prev.ok ? "ok" : "bad"}">지난번 ${prev.ok ? "맞힘" : "틀림"}</span>` : ""}
+    </div>
+    <div class="qtext">${q.num}. ${q.text}</div>
+    ${q.box ? `<div class="qbox">${q.box}</div>` : ""}
+    ${q.fig ? `<div class="fig">${q.fig}</div>` : ""}
+    <div class="opts">${q.opts.map((o, i) => `<button class="opt" data-k="${i}"><span class="n">${CIRCLED[i]}</span><span>${o}</span><span class="mark"></span></button>`).join("")}</div>
+    <div id="after"></div>
+    <div class="nav">
+      <button id="prevBtn" ${pos === 0 ? "disabled" : ""}>← 이전</button>
+      <button class="next" id="nextBtn">${pos === list.length - 1 ? "결과 보기" : "건너뛰기 →"}</button>
+    </div>
+    <div class="hint">키보드: 1~4 보기 선택 · Enter/→ 다음 · ← 이전</div>
+  </article>`;
+}
+function choose(k) {
+  if (answered !== null) return;
+  const q = BY_ID[list[pos]];
+  answered = k;
+  const ok = k === q.correct;
+  record[q.id] = { ok, pick: k }; save();
+  document.querySelectorAll(".opt").forEach((b, i) => {
+    b.disabled = true;
+    if (i === q.correct) { b.classList.add("right"); b.querySelector(".mark").textContent = "정답"; }
+    else if (i === k) { b.classList.add("wrong"); b.querySelector(".mark").textContent = "내 답"; }
+    else b.classList.add("dim");
+  });
+  document.getElementById("after").innerHTML = `
+    <div class="result ${ok ? "ok" : "bad"}">${ok ? "✓ 정답입니다" : "✗ 틀렸습니다"} <span>정답 ${q.ans}</span></div>
+    <div class="expl">
+      <details open><summary>정답 해설</summary><div class="body">${q.answer}</div></details>
+      ${q.options ? `<details ${ok ? "" : "open"}><summary>보기 해설</summary><div class="body">${q.options}</div></details>` : ""}
+      <details open><summary>개념 정리${q.ctitle ? ": " + q.ctitle : ""}</summary><div class="body">${q.concept}</div></details>
+    </div>`;
+  document.getElementById("nextBtn").textContent = pos === list.length - 1 ? "결과 보기" : "다음 문제 →";
+  renderScore(); renderDots();
+  document.querySelector(".result").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+function go(i) { pos = Math.max(0, Math.min(i, list.length)); render(); window.scrollTo({ top: 0 }); }
+
+function renderSummary() {
+  renderDots();
+  const ok = list.filter(i => rec(i) === true), bad = list.filter(i => rec(i) === false);
+  const skip = list.length - ok.length - bad.length;
+  document.getElementById("main").innerHTML = `
+  <article class="card summary">
+    <h2>${year === "전체" ? "전체" : year + "학년도"} 결과</h2>
+    <div class="big">${ok.length} / ${list.length}</div>
+    <p>맞힘 ${ok.length} · 틀림 ${bad.length}${skip ? ` · 안 푼 문제 ${skip}` : ""}</p>
+    ${bad.length ? `<h3>틀린 문제</h3><ul>${bad.map(id => { const q = BY_ID[id]; return `<li><button data-jump="${id}">${q.year}-${q.num}. ${q.stem}</button></li>`; }).join("")}</ul>` : ""}
+    <div class="nav">
+      ${bad.length ? `<button id="retryWrong">틀린 문제만 다시 풀기</button>` : ""}
+      <button class="next" id="restart">처음부터 다시</button>
+    </div>
+  </article>`;
+}
+
+/* ---------- 이벤트 ---------- */
+document.addEventListener("click", e => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.classList.contains("opt")) return choose(+t.dataset.k);
+  if (t.dataset.y) { year = t.dataset.y; build(); return render(); }
+  if (t.dataset.i !== undefined) return go(+t.dataset.i);
+  if (t.dataset.jump) { wrongOnly = false; document.getElementById("wrongOnly").setAttribute("aria-pressed", "false"); build(); return go(list.indexOf(t.dataset.jump)); }
+  switch (t.id) {
+    case "nextBtn": return go(pos + 1);
+    case "prevBtn": return go(pos - 1);
+    case "restart": build(); return go(0);
+    case "retryWrong": wrongOnly = true; document.getElementById("wrongOnly").setAttribute("aria-pressed", "true"); build(); return go(0);
+    case "wrongOnly": wrongOnly = !wrongOnly; t.setAttribute("aria-pressed", wrongOnly); build(); return render();
+    case "shuffle": shuffled = !shuffled; t.setAttribute("aria-pressed", shuffled); build(); return render();
+    case "reset":
+      // confirm()은 아티팩트 화면에서 막히므로 두 번 눌러 확인한다
+      if (t.dataset.armed) { record = {}; save(); build(); render(); t.textContent = "기록 지우기"; delete t.dataset.armed; }
+      else { t.dataset.armed = "1"; t.textContent = "한 번 더 누르면 지웁니다"; setTimeout(() => { delete t.dataset.armed; t.textContent = "기록 지우기"; }, 3000); }
+      return;
+    case "theme": {
+      const r = document.documentElement, dark = getComputedStyle(r).colorScheme === "dark";
+      r.dataset.theme = dark ? "light" : "dark"; try { localStorage.setItem(KEY + "-theme", r.dataset.theme); } catch (e) {} return;
+    }
+  }
+});
+document.addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (["1","2","3","4"].includes(e.key) && document.querySelector(".opt")) return choose(+e.key - 1);
+  if (e.key === "Enter" || e.key === "ArrowRight") { if (document.getElementById("nextBtn")) go(pos + 1); }
+  if (e.key === "ArrowLeft" && pos > 0) go(pos - 1);
+});
+try { const th = localStorage.getItem(KEY + "-theme"); if (th) document.documentElement.dataset.theme = th; } catch (e) {}
+build(); render();
+</script>
+</body>
+</html>

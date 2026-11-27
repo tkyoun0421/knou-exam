@@ -1,0 +1,7 @@
+{
+  "name": "knou-exam",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "python3 tools/build.py" },
+  "devDependencies": { "marked": "^18.1.2" }
+}
