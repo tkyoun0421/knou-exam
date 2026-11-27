@@ -239,6 +239,7 @@ details.expl h4 { margin: 18px 0 4px; font-size: 15px; }
     <div class="controls js-only">
       <button class="chip toggle" id="wrongOnly" aria-pressed="false">틀린 문제만</button>
       <button class="chip toggle" id="shuffle" aria-pressed="false">순서 섞기</button>
+      <button class="chip toggle" id="optMix" aria-pressed="true" title="문제를 열 때마다 보기 순서를 무작위로 바꾼다">보기 섞기</button>
       <button class="chip" id="reset">기록 지우기</button>
     </div>
     <div class="dots js-only" id="dots"></div>
@@ -266,7 +267,34 @@ const SKEY = KEY + "-solved";
 let solved = {};
 try { solved = JSON.parse(sessionStorage.getItem(SKEY)) || {}; } catch (e) {}
 function saveSolved() { try { sessionStorage.setItem(SKEY, JSON.stringify(solved)); } catch (e) {} }
-function unsolve(ids) { ids.forEach(id => { delete solved[id]; }); saveSolved(); }
+function unsolve(ids) { ids.forEach(id => { delete solved[id]; delete perms[id]; }); saveSolved(); savePerms(); }
+
+/* ---------- 보기 섞기 ----------
+   perms[id]는 화면에 놓을 원래 보기 번호(0~3) 순서다. 푼 문제는 같은 순서를 유지하고, 다시 풀면 새로 섞는다.
+   해설의 ①~④는 원래 번호이므로 화면 번호로 바꿔 보여 준다. 지문에 동그라미 번호가 있는 문제는 헷갈리므로 섞지 않는다 */
+const PKEY = KEY + "-perm";
+let perms = {}, curPerm = [0, 1, 2, 3], optMix = true;
+try { perms = JSON.parse(sessionStorage.getItem(PKEY)) || {}; } catch (e) {}
+try { optMix = localStorage.getItem(KEY + "-optmix") !== "0"; } catch (e) {}
+function savePerms() { try { sessionStorage.setItem(PKEY, JSON.stringify(perms)); } catch (e) {} }
+function permOf(q) {
+  if (!optMix || /[①②③④⑤]/.test(q.text + (q.box || ""))) return [0, 1, 2, 3];
+  if (!perms[q.id]) {
+    const p = [0, 1, 2, 3];
+    for (let i = 3; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; }
+    perms[q.id] = p; savePerms();
+  }
+  return perms[q.id];
+}
+function relabel(html, p) { return html.replace(/[①②③④]/g, c => CIRCLED[p.indexOf(CIRCLED.indexOf(c))]); }
+// 보기 해설 목록(각 줄이 ①~④로 시작)을 화면 번호 순서로 다시 늘어놓는다
+function sortOptList(html) {
+  return html.replace(/<ul>([\s\S]*?)<\/ul>/g, (m, inner) => {
+    const lis = inner.match(/<li>[\s\S]*?<\/li>/g);
+    if (!lis || !lis.every(li => CIRCLED.includes(li.charAt(4)))) return m;
+    return "<ul>\n" + lis.slice().sort((a, b) => CIRCLED.indexOf(a.charAt(4)) - CIRCLED.indexOf(b.charAt(4))).join("\n") + "\n</ul>";
+  });
+}
 
 /* ---------- 목록 ---------- */
 function build() {
@@ -316,7 +344,7 @@ function render() {
     <div class="qtext">${q.num}. ${q.text}</div>
     ${q.box ? `<div class="qbox">${q.box}</div>` : ""}
     ${q.fig ? `<div class="fig">${q.fig}</div>` : ""}
-    <div class="opts">${q.opts.map((o, i) => `<button class="opt" data-k="${i}"><span class="n">${CIRCLED[i]}</span><span>${o}</span><span class="mark"></span></button>`).join("")}</div>
+    <div class="opts">${(curPerm = permOf(q)).map((k, i) => `<button class="opt" data-k="${k}"><span class="n">${CIRCLED[i]}</span><span>${q.opts[k]}</span><span class="mark"></span></button>`).join("")}</div>
     <div id="after"></div>
     <div class="nav">
       <button id="prevBtn" ${pos === 0 ? "disabled" : ""}>← 이전</button>
@@ -336,17 +364,18 @@ function choose(k, restore) {
   answered = k;
   const ok = k === q.correct;
   if (!restore) { record[q.id] = { ok, pick: k }; save(); solved[q.id] = k; saveSolved(); }
-  document.querySelectorAll(".opt").forEach((b, i) => {
+  document.querySelectorAll(".opt").forEach(b => {
+    const i = +b.dataset.k;
     b.disabled = true;
     if (i === q.correct) { b.classList.add("right"); b.querySelector(".mark").textContent = "정답"; }
     else if (i === k) { b.classList.add("wrong"); b.querySelector(".mark").textContent = "내 답"; }
     else b.classList.add("dim");
   });
   document.getElementById("after").innerHTML = `
-    <div class="result ${ok ? "ok" : "bad"}">${ok ? "✓ 정답입니다" : "✗ 틀렸습니다"} <span>정답 ${q.ans}</span><button class="retry" data-retry="1">다시 풀기</button></div>
+    <div class="result ${ok ? "ok" : "bad"}">${ok ? "✓ 정답입니다" : "✗ 틀렸습니다"} <span>정답 ${relabel(q.ans, curPerm)}</span><button class="retry" data-retry="1">다시 풀기</button></div>
     <div class="expl">
-      <details open><summary>문제 풀이</summary><div class="body">${q.answer}</div></details>
-      ${q.options ? `<details ${ok ? "" : "open"}><summary>보기 해설</summary><div class="body">${q.options}</div></details>` : ""}
+      <details open><summary>문제 풀이</summary><div class="body">${relabel(q.answer, curPerm)}</div></details>
+      ${q.options ? `<details ${ok ? "" : "open"}><summary>보기 해설</summary><div class="body">${sortOptList(relabel(q.options, curPerm))}</div></details>` : ""}
       <details open><summary>개념 정리${q.ctitle ? ": " + q.ctitle : ""}</summary>${conceptViews(q)}${vizHtml(q)}</details>
     </div>`;
   vizPaintAll();
@@ -715,6 +744,10 @@ document.addEventListener("click", e => {
     case "restart": unsolve(list); build(); return go(0);
     case "retryWrong": wrongOnly = true; document.getElementById("wrongOnly").setAttribute("aria-pressed", "true"); build(); unsolve(list); return go(0);
     case "wrongOnly": wrongOnly = !wrongOnly; t.setAttribute("aria-pressed", wrongOnly); build(); return render();
+    case "optMix":
+      optMix = !optMix; t.setAttribute("aria-pressed", optMix);
+      try { localStorage.setItem(KEY + "-optmix", optMix ? "1" : "0"); } catch (e) {}
+      return render();
     case "shuffle": shuffled = !shuffled; t.setAttribute("aria-pressed", shuffled); build(); return render();
     case "reset":
       // confirm()은 아티팩트 화면에서 막히므로 두 번 눌러 확인한다
@@ -739,11 +772,12 @@ document.addEventListener("keydown", e => {
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); vizAct(vz.querySelector(`[data-vgo="${e.key === "ArrowLeft" ? "prev" : "next"}"]`)); }
     return;
   }
-  if (["1","2","3","4"].includes(e.key) && document.querySelector(".opt")) return choose(+e.key - 1);
+  if (["1","2","3","4"].includes(e.key) && document.querySelector(".opt")) return choose(curPerm[+e.key - 1]);
   if (e.key === "Enter" || e.key === "ArrowRight") { if (document.getElementById("nextBtn")) go(pos + 1); }
   if (e.key === "ArrowLeft" && pos > 0) go(pos - 1);
 });
 try { const th = localStorage.getItem(KEY + "-theme"); if (th) document.documentElement.dataset.theme = th; } catch (e) {}
+document.getElementById("optMix").setAttribute("aria-pressed", optMix);
 build(); render();
 </script>
 </body>
