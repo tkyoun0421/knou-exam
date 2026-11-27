@@ -79,10 +79,10 @@ header.top .wrap { padding-top: 12px; padding-bottom: 10px; }
 .opt .mark { margin-left: auto; font-weight: 700; flex: none; }
 .opt.right .mark { color: var(--ok); } .opt.wrong .mark { color: var(--bad); }
 
-.result { margin-top: 16px; border-radius: 10px; padding: 12px 16px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+.result { margin-top: 16px; border-radius: 10px; padding: 12px 16px; font-weight: 700; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
 .result.ok { background: var(--ok-soft); color: var(--ok); }
 .result.bad { background: var(--bad-soft); color: var(--bad); }
-.result span { font-weight: 500; color: var(--text); }
+.result span { font-weight: 500; color: var(--text); white-space: normal; min-width: 0; }
 .result .retry { margin-left: auto; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 4px 12px; font-size: 13px; font-weight: 500; }
 
 .expl { margin-top: 14px; }
@@ -102,6 +102,10 @@ header.top .wrap { padding-top: 12px; padding-bottom: 10px; }
 .body th, .body td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
 .body th { background: var(--surface-2); white-space: nowrap; }
 .body td[rowspan] { vertical-align: middle; }
+.term { border-bottom: 1.5px dotted var(--accent); cursor: help; }
+.term:focus { outline: none; background: var(--accent-soft); border-radius: 3px; }
+.tip { position: fixed; z-index: 50; max-width: min(320px, calc(100vw - 16px)); background: var(--text); color: var(--bg); padding: 8px 12px; border-radius: 8px; font-size: 13.5px; line-height: 1.55; box-shadow: 0 4px 16px rgba(0,0,0,.25); pointer-events: none; }
+.tip b { display: block; margin-bottom: 2px; }
 .body code { font-family: var(--mono); font-size: .9em; background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
 .body pre { background: var(--surface-2); border-radius: 8px; padding: 12px 14px; overflow-x: auto; line-height: 1.35; }
 .body pre code { background: none; padding: 0; font-size: 13.5px; }
@@ -390,25 +394,57 @@ function choose(k, restore) {
   renderScore(); renderDots();
   if (!restore) document.querySelector(".result").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
-/* 개념 정리 보기 방식: 기본 / ELI5(쉬운 비유) / ASD-STE(ASD-STE100식 간결한 기술 문체). 고른 방식은 다음 문제에도 이어진다 */
+/* 개념 정리 보기 방식: 기본 / ELI5(쉬운 비유) / ASD-STE(ASD-STE100식 간결한 기술 문체).
+   문제마다 따로 기억하고(같은 세션 안), 처음 여는 문제는 항상 기본이다 */
 const MODES = [["basic", "기본", "concept", "기본 개념 정리"],
   ["eli5", "ELI5", "eli5", "ELI5(Explain Like I'm 5): 다섯 살 아이도 알아듣게 쉬운 비유로 설명"],
   ["asd", "ASD-STE", "asd", "ASD-STE100: 항공 정비 문서 규칙처럼 짧은 문장, 한 개념 한 용어로 간결하게 설명"]];
-let mode = "basic";
-try { const v = localStorage.getItem(KEY + "-mode"); if (MODES.some(x => x[0] === v)) mode = v; } catch (e) {}
+const MKEY = KEY + "-modes";
+let modes = {};
+try { modes = JSON.parse(sessionStorage.getItem(MKEY)) || {}; } catch (e) {}
 function conceptViews(q) {
-  const have = MODES.filter(x => q[x[2]]);
-  const cur = have.some(x => x[0] === mode) ? mode : "basic";
+  const have = MODES.filter(x => q[x[2]]), want = modes[q.id] || "basic";
+  const cur = have.some(x => x[0] === want) ? want : "basic";
   const tabs = have.length > 1 ? `<div class="modes" role="group" aria-label="설명 방식">${have.map(x =>
     `<button class="mode" data-mode="${x[0]}" aria-pressed="${x[0] === cur}" title="${x[3]}">${x[1]}</button>`).join("")}</div>` : "";
   return tabs + have.map(x => `<div class="body" data-view="${x[0]}"${x[0] === cur ? "" : " hidden"}>${q[x[2]]}</div>`).join("");
 }
 function setMode(m) {
-  mode = m;
-  try { localStorage.setItem(KEY + "-mode", m); } catch (e) {}
-  document.querySelectorAll(".modes .mode").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === m));
-  document.querySelectorAll("[data-view]").forEach(v => { v.hidden = v.dataset.view !== m; });
+  modes[list[pos]] = m;
+  try { sessionStorage.setItem(MKEY, JSON.stringify(modes)); } catch (e) {}
+  document.querySelectorAll("#card .modes .mode").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === m));
+  document.querySelectorAll("#card [data-view]").forEach(v => { v.hidden = v.dataset.view !== m; });
+  tipHide();
 }
+
+/* ---------- 단어집 말풍선 ----------
+   build.py가 해설 속 용어를 <span class="term" data-g="번호">로 감싸 둔다. 마우스를 올리거나 누르거나
+   키보드로 초점을 옮기면 단어집(DATA.glossary[번호] = [용어, 설명])의 설명을 말풍선으로 띄운다 */
+let tipEl = null;
+function tipShow(t) {
+  const g = (DATA.glossary || [])[+t.dataset.g];
+  if (!g) return;
+  if (!tipEl) { tipEl = document.createElement("div"); tipEl.className = "tip"; tipEl.setAttribute("role", "tooltip"); document.body.appendChild(tipEl); }
+  tipEl.innerHTML = "<b></b><span></span>";
+  tipEl.firstChild.textContent = g[0]; tipEl.lastChild.textContent = g[1];
+  tipEl.hidden = false;
+  const r = t.getBoundingClientRect(), w = tipEl.offsetWidth, h = tipEl.offsetHeight;
+  const x = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), window.innerWidth - w - 8);
+  const y = r.bottom + 8 + h > window.innerHeight - 8 && r.top - h - 8 > 0 ? r.top - h - 8 : r.bottom + 8;
+  tipEl.style.left = x + "px"; tipEl.style.top = y + "px";
+}
+function tipHide() { if (tipEl) tipEl.hidden = true; }
+document.addEventListener("pointerover", e => {
+  const t = e.pointerType === "mouse" && e.target.closest && e.target.closest(".term");
+  if (t) tipShow(t);
+});
+document.addEventListener("pointerout", e => {
+  const t = e.pointerType === "mouse" && e.target.closest && e.target.closest(".term");
+  if (t && !t.contains(e.relatedTarget)) tipHide();
+});
+document.addEventListener("focusin", e => { if (e.target.classList && e.target.classList.contains("term")) tipShow(e.target); else tipHide(); });
+window.addEventListener("scroll", tipHide, { passive: true });
+window.addEventListener("resize", tipHide);
 function go(i) { pos = Math.max(0, Math.min(i, list.length)); render(); window.scrollTo({ top: 0 }); }
 
 function renderSummary() {
@@ -735,6 +771,8 @@ window.addEventListener("resize", () => memoResize(false));
 
 /* ---------- 이벤트 ---------- */
 document.addEventListener("click", e => {
+  const term = e.target.closest(".term"); if (term) return tipShow(term);   // 터치: 누르면 말풍선, 다른 곳을 누르면 닫힘
+  tipHide();
   const bar = e.target.closest(".vbar"); if (bar) return vizSeek(bar, e.clientX);
   const t = e.target.closest("button"); if (!t) return;
   if (t.dataset.viz) return vizAct(t);
@@ -770,6 +808,8 @@ document.addEventListener("click", e => {
 });
 document.addEventListener("keydown", e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "Escape") tipHide();
+  if (e.key === "Enter" && e.target.closest && e.target.closest(".term")) return;   // 용어에서 Enter는 말풍선만
   if (memo && memo.active) return;                     // 필기 중에는 단축키를 받지 않는다
   if (e.key === "Enter" && e.target.closest && e.target.closest(".memo, #memoBtn")) return;  // 메모 버튼의 Enter는 그 버튼만 누른다
   if (e.target.closest && e.target.closest(".memo input")) return;   // 지우개 크기 슬라이더의 화살표 키는 슬라이더만 움직인다

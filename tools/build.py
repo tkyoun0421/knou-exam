@@ -76,6 +76,55 @@ def viz_spec(src: str, qid: str) -> dict:
     return spec
 
 
+def load_glossary(path: Path) -> tuple[list[list[str]], list[tuple[str, int]]]:
+    """glossary.md의 "- 용어 / 다른 이름: 설명" 줄 → ([용어, 설명] 목록, 긴 이름부터 정렬한 (이름, 번호) 목록)."""
+    if not path.exists():
+        return [], []
+    entries, names = [], []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        m = re.match(r"- (.+?): (.+)$", line)
+        if not m:
+            continue
+        aliases = [a.strip() for a in m.group(1).split(" / ")]
+        names += [(a, len(entries)) for a in aliases]
+        entries.append([aliases[0], m.group(2).strip()])
+    return entries, sorted(names, key=lambda x: -len(x[0]))
+
+
+TERM_SKIP = {"code", "pre", "a", "svg", "button", "summary"}
+
+
+def add_terms(h: str, names: list[tuple[str, int]]) -> str:
+    """해설 HTML의 글자 부분에서 단어집 용어가 처음 나오는 곳을 <span class="term" data-g="번호">로 감싼다.
+    블록마다 용어 하나당 한 번만. 앞 글자가 한글·영숫자면(더 긴 낱말의 일부) 건너뛴다."""
+    if not names:
+        return h
+    pat = re.compile("|".join(re.escape(n) for n, _ in names))
+    idx = dict(names)
+    used, skip, out = set(), 0, []
+    for tok in re.split(r"(<[^>]+>)", h):
+        if tok.startswith("<"):
+            tag = re.match(r"</?([a-zA-Z0-9]+)", tok)
+            if tag and tag.group(1).lower() in TERM_SKIP and not tok.endswith("/>"):
+                skip += -1 if tok.startswith("</") else 1
+            out.append(tok)
+            continue
+        if skip:
+            out.append(tok)
+            continue
+
+        def wrap(m: re.Match) -> str:
+            word, g = m.group(0), idx[m.group(0)]
+            before = tok[m.start() - 1] if m.start() else ""
+            after = tok[m.end()] if m.end() < len(tok) else ""
+            if g in used or re.match(r"[가-힣A-Za-z0-9_]", before) or (word[-1].isascii() and re.match(r"[A-Za-z0-9_]", after)):
+                return word
+            used.add(g)
+            return f'<span class="term" tabindex="0" data-g="{g}">{word}</span>'
+        out.append(pat.sub(wrap, tok))
+    return "".join(out)
+
+
 def parse(text: str) -> tuple[list[dict], list[str]]:
     topics, topic_names = {}, []
     body, _, tail = text.partition("# 자주 반복된 주제")
@@ -185,7 +234,12 @@ def build_subject(slug: str) -> dict:
     questions, topic_names = parse((src / "explanations.md").read_text(encoding="utf-8"))
     attach_exam(questions, src / "questions.py")
     url = f"{SITE}/{slug}/"
-    data = json.dumps({"questions": questions, "topics": topic_names}, ensure_ascii=False).replace("</", "<\\/")
+    glossary, names = load_glossary(src / "glossary.md")
+    for q in questions:   # 해설에만 붙인다. 문제·보기에 붙이면 답을 알려 주게 된다
+        for k in ("answer", "options", "concept", "eli5", "asd"):
+            q[k] = add_terms(q[k], names)
+    data = json.dumps({"questions": questions, "topics": topic_names, "glossary": glossary},
+                      ensure_ascii=False).replace("</", "<\\/")
     title = f'{meta["title"]} {meta["exam"]} 기출'
     page = ((TOOLS / "template.html").read_text(encoding="utf-8")
             .replace("/*__DATA__*/null", data)
