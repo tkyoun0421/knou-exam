@@ -83,6 +83,7 @@ header.top .wrap { padding-top: 12px; padding-bottom: 10px; }
 .result.ok { background: var(--ok-soft); color: var(--ok); }
 .result.bad { background: var(--bad-soft); color: var(--bad); }
 .result span { font-weight: 500; color: var(--text); }
+.result .retry { margin-left: auto; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 4px 12px; font-size: 13px; font-weight: 500; }
 
 .expl { margin-top: 14px; }
 .expl details { border-top: 1px solid var(--line); padding: 4px 0; }
@@ -3842,6 +3843,12 @@ let year = "전체";
 let wrongOnly = false, shuffled = false;
 let list = [], pos = 0;
 let answered = null;               // 이번 화면에서 고른 보기
+// 이번 세션에 푼 문제(id -> 고른 보기). 문제를 오가도 푼 화면을 그대로 보여 주고, 탭을 닫으면 지워져 다음엔 다시 풀 수 있다
+const SKEY = KEY + "-solved";
+let solved = {};
+try { solved = JSON.parse(sessionStorage.getItem(SKEY)) || {}; } catch (e) {}
+function saveSolved() { try { sessionStorage.setItem(SKEY, JSON.stringify(solved)); } catch (e) {} }
+function unsolve(ids) { ids.forEach(id => { delete solved[id]; }); saveSolved(); }
 
 /* ---------- 목록 ---------- */
 function build() {
@@ -3886,7 +3893,7 @@ function render() {
   <article class="card" id="card">
     <div class="meta"><span class="yr">${q.year}학년도 ${q.num}번</span>
       ${q.topics.map(t => `<span class="tag">${t}</span>`).join("")}
-      ${prev ? `<span class="prev ${prev.ok ? "ok" : "bad"}">지난번 ${prev.ok ? "맞힘" : "틀림"}</span>` : ""}
+      ${prev && solved[q.id] === undefined ? `<span class="prev ${prev.ok ? "ok" : "bad"}">지난번 ${prev.ok ? "맞힘" : "틀림"}</span>` : ""}
     </div>
     <div class="qtext">${q.num}. ${q.text}</div>
     ${q.box ? `<div class="qbox">${q.box}</div>` : ""}
@@ -3900,15 +3907,17 @@ function render() {
     </div>
     <div class="hint">키보드: 1~4 보기 선택 · Enter/→ 다음 · ← 이전</div>
   </article>`;
+  if (solved[q.id] !== undefined) choose(solved[q.id], true);
   if (memoOpen[q.id]) memoMount(q.id);
   memoLabel();
 }
-function choose(k) {
+// restore: 이번 세션에 이미 푼 문제를 다시 그릴 때. 기록을 새로 남기지 않고 스크롤도 하지 않는다
+function choose(k, restore) {
   if (answered !== null) return;
   const q = BY_ID[list[pos]];
   answered = k;
   const ok = k === q.correct;
-  record[q.id] = { ok, pick: k }; save();
+  if (!restore) { record[q.id] = { ok, pick: k }; save(); solved[q.id] = k; saveSolved(); }
   document.querySelectorAll(".opt").forEach((b, i) => {
     b.disabled = true;
     if (i === q.correct) { b.classList.add("right"); b.querySelector(".mark").textContent = "정답"; }
@@ -3916,7 +3925,7 @@ function choose(k) {
     else b.classList.add("dim");
   });
   document.getElementById("after").innerHTML = `
-    <div class="result ${ok ? "ok" : "bad"}">${ok ? "✓ 정답입니다" : "✗ 틀렸습니다"} <span>정답 ${q.ans}</span></div>
+    <div class="result ${ok ? "ok" : "bad"}">${ok ? "✓ 정답입니다" : "✗ 틀렸습니다"} <span>정답 ${q.ans}</span><button class="retry" data-retry="1">다시 풀기</button></div>
     <div class="expl">
       <details open><summary>문제 풀이</summary><div class="body">${q.answer}</div></details>
       ${q.options ? `<details ${ok ? "" : "open"}><summary>보기 해설</summary><div class="body">${q.options}</div></details>` : ""}
@@ -3924,7 +3933,7 @@ function choose(k) {
     </div>`;
   document.getElementById("nextBtn").textContent = pos === list.length - 1 ? "결과 보기" : "다음 문제 →";
   renderScore(); renderDots();
-  document.querySelector(".result").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  if (!restore) document.querySelector(".result").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 function go(i) { pos = Math.max(0, Math.min(i, list.length)); render(); window.scrollTo({ top: 0 }); }
 
@@ -4219,6 +4228,7 @@ window.addEventListener("resize", () => memoResize(false));
 document.addEventListener("click", e => {
   const t = e.target.closest("button"); if (!t) return;
   if (t.dataset.memo) return memoAction(t.dataset.memo, t);
+  if (t.dataset.retry) { unsolve([list[pos]]); return render(); }
   if (t.classList.contains("opt")) return choose(+t.dataset.k);
   if (t.dataset.y) { year = t.dataset.y; build(); return render(); }
   if (t.dataset.i !== undefined) return go(+t.dataset.i);
@@ -4226,13 +4236,13 @@ document.addEventListener("click", e => {
   switch (t.id) {
     case "nextBtn": return go(pos + 1);
     case "prevBtn": return go(pos - 1);
-    case "restart": build(); return go(0);
-    case "retryWrong": wrongOnly = true; document.getElementById("wrongOnly").setAttribute("aria-pressed", "true"); build(); return go(0);
+    case "restart": unsolve(list); build(); return go(0);
+    case "retryWrong": wrongOnly = true; document.getElementById("wrongOnly").setAttribute("aria-pressed", "true"); build(); unsolve(list); return go(0);
     case "wrongOnly": wrongOnly = !wrongOnly; t.setAttribute("aria-pressed", wrongOnly); build(); return render();
     case "shuffle": shuffled = !shuffled; t.setAttribute("aria-pressed", shuffled); build(); return render();
     case "reset":
       // confirm()은 아티팩트 화면에서 막히므로 두 번 눌러 확인한다
-      if (t.dataset.armed) { record = {}; save(); build(); render(); t.textContent = "기록 지우기"; delete t.dataset.armed; }
+      if (t.dataset.armed) { record = {}; save(); solved = {}; saveSolved(); build(); render(); t.textContent = "기록 지우기"; delete t.dataset.armed; }
       else { t.dataset.armed = "1"; t.textContent = "한 번 더 누르면 지웁니다"; setTimeout(() => { delete t.dataset.armed; t.textContent = "기록 지우기"; }, 3000); }
       return;
     case "theme": {
